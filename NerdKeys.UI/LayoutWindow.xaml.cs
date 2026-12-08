@@ -107,7 +107,7 @@ public partial class LayoutWindow : Window
     {
         KeyboardLayoutSwitcher.Auto => Loc.T("layoutwin.auto"),
         KeyboardLayoutSwitcher.Off => Loc.T("layout.off"),
-        _ => KeyboardLayoutSwitcher.LayoutName(e.Klid),
+        _ => KeyboardLayoutSwitcher.LayoutName(e.Klid).Replace(" (NerdKeys)", ""),
     };
 
     private static string Description(LayoutCatalog.Entry e) =>

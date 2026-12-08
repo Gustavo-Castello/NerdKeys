@@ -6,12 +6,22 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 
 ## [3.4.0] - 2026-12-08
 
+### Fixed
+- Picking a second layout that was not in Windows yet now adds it too (only the first one was added).
+
 ### Added
 - **Mac keyboard layouts.** NerdKeys now installs its own Mac-style layouts: **Português (Brasil) – Mac** and
   **US International – Mac** (accent keys ' ` ~ ^ " like on a Mac, ' + c = ç) and **ABC – Mac** (accents with Option).
   All of them have the Mac's Option (⌥) symbols: ⌥2 = ™, ⌥8 = •, ⌥- = –, ⌥g = ©, ⌥; = …, ⌥[ = “ and the rest.
   They show up in **Keyboard layout** under **Mac layouts**, and **Automatic** now uses the Mac international layout
   in your Windows language.
+- **Every macOS layout.** The Setup also installs all 130+ keyboard layouts from macOS, generated from the
+  Unicode CLDR data: French, German, Spanish, Italian, Russian, Ukrainian, Greek, Hebrew, Arabic, Persian, Hindi,
+  Thai, Vietnamese and many more, each with its Option (⌥) layer, accent keys and Caps Lock like on a Mac. In
+  **Keyboard layout** they are grouped by language (yours first) and the search finds any of them.
+- **Chinese, Japanese and Korean.** The Windows input methods (Pinyin, Bopomofo, Japanese IME, Korean IME) show up
+  in **Keyboard layout** too; Windows adds the language the first time. On a Japanese (JIS) Magic Keyboard, かな
+  turns kana input on and 英数 turns it off, like on a Mac.
 - **Left Option (⌥) types symbols too**, like on a Mac, while a Mac layout is in use (Alt+Tab, Alt+F4 and Alt+arrows
   keep working). The right Option already did.
 

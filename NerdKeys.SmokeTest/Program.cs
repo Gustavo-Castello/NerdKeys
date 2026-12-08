@@ -609,6 +609,12 @@ Check("teclado Bluetooth de outra marca não é Magic Keyboard",
 Check("lê o tip pt-BR + EUA-Internacional",
     KeyboardLayoutSwitcher.TryParseTip("0416:00020409", out ushort tipLang, out string tipKlid) && tipLang == 0x0416 && tipKlid == "00020409");
 Check("tip inválido é recusado", !KeyboardLayoutSwitcher.TryParseTip("auto", out _, out _));
+const string jaIme = "0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}";
+Check("tip de IME é reconhecido", KeyboardLayoutSwitcher.IsImeTip(jaIme) && !KeyboardLayoutSwitcher.IsImeTip("0416:00020409"));
+Check("tip de IME vira o layout base do idioma",
+    KeyboardLayoutSwitcher.TryParseTip(jaIme, out ushort imeLang, out string imeKlid) && imeLang == 0x0411 && imeKlid == "00000411");
+Check("IME guarda o tip inteiro", LayoutCatalog.KlidOf(jaIme) == jaIme);
+Check("layouts CLDR contam como Mac", LayoutCatalog.IsMacKlid("A1000407") && !LayoutCatalog.IsMacKlid("00000407"));
 Check("HKL de pt-BR + EUA-Internacional é F0010416",
     (KeyboardLayoutSwitcher.ComputeHkl(0x0416, "00020409", 1).ToInt64() & 0xFFFFFFFFL) == 0xF0010416L);
 Check("HKL calculado bate com o do Windows 64 bits (sinal estendido)",

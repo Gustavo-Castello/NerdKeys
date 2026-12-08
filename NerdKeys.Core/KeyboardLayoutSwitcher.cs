@@ -43,7 +43,7 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     private IntPtr _otherHkl;        // layout que estava em uso no outro teclado
     private IntPtr _appleHkl;        // layout resolvido para o Magic Keyboard
     private string? _appleHklFor;    // para qual valor da opção o _appleHkl foi resolvido
-    private bool _installTried;
+    private string? _installTriedFor; // tenta instalar uma vez por escolha
 
     /// <summary>
     /// Opção do usuário: <see cref="Auto"/>, <see cref="Off"/> ou um layout no formato
@@ -232,9 +232,9 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         if (!TryParseTip(tip, out ushort lang, out string klid)) return IntPtr.Zero;
 
         IntPtr hkl = ComputeHkl(lang, klid, ReadLayoutId(klid));
-        if (FindLoaded(hkl) == IntPtr.Zero && !_installTried)
+        if (FindLoaded(hkl) == IntPtr.Zero && _installTriedFor != tip)
         {
-            _installTried = true;
+            _installTriedFor = tip;
             InstallLayout(tip, lang);
             for (int i = 0; i < 20 && FindLoaded(hkl) == IntPtr.Zero; i++) Thread.Sleep(100);
         }
@@ -487,6 +487,7 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     public static string DescribeTip(string tip)
     {
         if (!TryParseTip(tip, out ushort lang, out string klid)) return tip;
+        if (ImeName(tip) is string ime) klid = tip;
         string language;
         try { language = CultureInfo.GetCultureInfo(lang).NativeName; } catch { language = $"{lang:X4}"; }
         if (language.Length > 0) language = char.ToUpper(language[0]) + language[1..];
@@ -496,6 +497,7 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     /// <summary>Nome do layout no idioma do Windows (ex.: "Estados Unidos-Internacional").</summary>
     public static string LayoutName(string klid)
     {
+        if (IsImeTip(klid)) return ImeName(klid) ?? klid;
         try
         {
             using var k = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Control\Keyboard Layouts\{klid}");
@@ -516,6 +518,14 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     /// true quando o app da frente está com um layout do Mac do NerdKeys (usado pelo hook
     /// para o ⌥ esquerdo digitar os símbolos). Rápido: o resultado por HKL fica em cache.
     /// </summary>
+    /// <summary>Idioma (LANGID) do layout em uso no app da frente.</summary>
+    public static ushort ForegroundLanguage()
+    {
+        IntPtr fg = GetForegroundWindow();
+        IntPtr hkl = GetKeyboardLayout(fg == IntPtr.Zero ? 0 : GetWindowThreadProcessId(fg, out _));
+        return (ushort)(hkl.ToInt64() & 0xFFFF);
+    }
+
     public static bool IsMacLayoutInForeground()
     {
         IntPtr fg = GetForegroundWindow();
@@ -543,6 +553,7 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     public static Dictionary<ushort, KeyFace> Preview(string klid, IEnumerable<ushort> scans)
     {
         var result = new Dictionary<ushort, KeyFace>();
+        if (IsImeTip(klid)) klid = "00000409"; // IMEs digitam pelas teclas do layout americano
         IntPtr hkl = IntPtr.Zero;
         bool loadedHere = false;
         foreach (var h in LoadedLayouts())
@@ -595,15 +606,46 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
             || p.Contains("VID_004C&"); // alguns caminhos BLE usam a forma curta
     }
 
-    /// <summary>Lê "LLLL:KKKKKKKK".</summary>
+    /// <summary>true para um tip de IME: "LLLL:{CLSID}{perfil}".</summary>
+    public static bool IsImeTip(string? tip) =>
+        tip is { Length: 81 } && tip[4] == ':' && tip[5] == '{' && tip[42] == '}' && tip[43] == '{' && tip[80] == '}';
+
+    /// <summary>Nome de um IME instalado no Windows (registro do TSF), ou null.</summary>
+    public static string? ImeName(string tip)
+    {
+        if (!IsImeTip(tip)) return null;
+        try
+        {
+            string clsid = tip.Substring(5, 38), profile = tip.Substring(43, 38);
+            using var k = Registry.LocalMachine.OpenSubKey(
+                $@"SOFTWARE\Microsoft\CTF\TIP\{clsid}\LanguageProfile\0x0000{tip[..4]}\{profile}");
+            if (k == null) return null;
+            if (k.GetValue("Display Description") is string res && res.StartsWith('@'))
+            {
+                var sb = new StringBuilder(256);
+                if (SHLoadIndirectString(res, sb, sb.Capacity, IntPtr.Zero) == 0 && sb.Length > 0) return sb.ToString();
+            }
+            return k.GetValue("Description") as string;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>Lê "LLLL:KKKKKKKK" ou o tip de um IME ("LLLL:{CLSID}{perfil}").</summary>
     public static bool TryParseTip(string? tip, out ushort lang, out string klid)
     {
         lang = 0;
         klid = "";
         if (string.IsNullOrWhiteSpace(tip)) return false;
         var parts = tip.Split(':');
-        if (parts.Length != 2 || parts[0].Length != 4 || parts[1].Length != 8) return false;
+        if (parts.Length != 2 || parts[0].Length != 4) return false;
         if (!ushort.TryParse(parts[0], NumberStyles.HexNumber, null, out lang)) return false;
+        if (IsImeTip(tip))
+        {
+            // IME (chinês, japonês, coreano): o HKL é o do idioma com o layout base dele.
+            klid = $"0000{lang:X4}";
+            return true;
+        }
+        if (parts[1].Length != 8) return false;
         if (!uint.TryParse(parts[1], NumberStyles.HexNumber, null, out _)) return false;
         klid = parts[1].ToUpperInvariant();
         return true;

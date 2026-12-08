@@ -99,6 +99,10 @@ If fn does not respond right after installing, restart the PC once.
   with the **US-International** layout (added to Windows if it's missing), so accents work like on a Mac. Type on
   another keyboard and it goes back to the layout you had. Pick another layout, or turn it off, under
   **Keyboard layout**.
+- **Every macOS keyboard layout**: the Setup installs all 130+ layouts from macOS (French, German, Russian,
+  Arabic, Hebrew, Greek, Hindi, Thai and many more), with the Option (⌥) symbols, accent keys and Caps Lock
+  working like on a Mac. Chinese, Japanese and Korean use the Windows input methods (IMEs); on a Japanese
+  (JIS) Magic Keyboard, かな and 英数 turn kana input on and off like on a Mac.
 - **Battery in the tray**: percentage over Bluetooth, with a bolt while the cable is charging.
 - **Charge-only cable**: keeps fn working while the keyboard is charging over USB (toggle in the app or the tray).
 - **Built-in updates**: checks GitHub Releases once a day, verifies the SHA-256 of the download, and
@@ -221,3 +225,6 @@ Made with care by the **NerdWork** team.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+The macOS keyboard layouts are generated from the [Unicode CLDR](https://cldr.unicode.org/) keyboard data
+(release 43), used under the Unicode License: see [layouts/CLDR-LICENSE.txt](layouts/CLDR-LICENSE.txt).

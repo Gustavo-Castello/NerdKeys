@@ -236,6 +236,19 @@ public class KeyboardHook : IDisposable
                     return (IntPtr)1;
                 }
 
+                // Magic Keyboard japonês (JIS): かな (Lang1) liga o IME e 英数 (Lang2)
+                // desliga, como no Mac. O Windows entende VK_IME_ON/VK_IME_OFF.
+                if (hookStruct.scanCode is 0xF1 or 0xF2 or 0x71 or 0x72 && ForegroundLanguage != null
+                    && SafeLanguage() == 0x0411)
+                {
+                    if (isDown)
+                    {
+                        int vk = hookStruct.scanCode is 0xF2 or 0x72 ? VkImeOn : VkImeOff;
+                        InjectKeys((vk, true), (vk, false));
+                    }
+                    return (IntPtr)1;
+                }
+
                 // Layout do Mac em uso: ⌥ (Option) da esquerda digita como o da direita
                 // (AltGr), como no Mac. Só para teclas que digitam; Alt+Tab, Alt+F4,
                 // Alt+setas e Alt+Espaço continuam iguais.
@@ -339,6 +352,16 @@ public class KeyboardHook : IDisposable
     /// esquerdo passa a digitar os símbolos do Option, como o ⌥ direito (AltGr).
     /// </summary>
     public Func<bool>? OptionTypesSymbols { get; set; }
+
+    /// <summary>Idioma (LANGID) do app da frente; usado nas teclas かな/英数 do teclado JIS.</summary>
+    public Func<ushort>? ForegroundLanguage { get; set; }
+
+    private const int VkImeOn = 0x16, VkImeOff = 0x1A;
+
+    private ushort SafeLanguage()
+    {
+        try { return ForegroundLanguage?.Invoke() ?? 0; } catch { return 0; }
+    }
 
     private const int VkLMenu = 0xA4, VkRMenu = 0xA5;
     private readonly HashSet<int> _optionKeys = new();

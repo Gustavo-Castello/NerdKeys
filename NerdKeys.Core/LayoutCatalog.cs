@@ -25,7 +25,109 @@ public static class LayoutCatalog
     public static bool IsMacKlid(string? klid) =>
         klid != null && (klid.Equals(MacAbcKlid, System.StringComparison.OrdinalIgnoreCase)
             || klid.Equals(MacBrazilKlid, System.StringComparison.OrdinalIgnoreCase)
-            || klid.Equals(MacIntlKlid, System.StringComparison.OrdinalIgnoreCase));
+            || klid.Equals(MacIntlKlid, System.StringComparison.OrdinalIgnoreCase)
+            || IsCldrKlid(klid));
+
+    /// <summary>Layouts do macOS gerados do Unicode CLDR: KLID "A1nnLLLL".</summary>
+    public static bool IsCldrKlid(string? klid) =>
+        klid is { Length: 8 } && klid.StartsWith("A1", System.StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Todos os layouts do macOS instalados pelo Setup (registro do Windows: KLID A1xxxxxx com
+    /// DLL kbdnk*.dll), agrupados por idioma. O idioma do Windows vem primeiro.
+    /// </summary>
+    public static IReadOnlyList<Entry> MacLayouts()
+    {
+        var found = new List<(Entry Entry, string Language, string Name)>();
+        try
+        {
+            using var root = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                @"SYSTEM\CurrentControlSet\Control\Keyboard Layouts");
+            if (root == null) return new List<Entry>();
+            foreach (var name in root.GetSubKeyNames())
+            {
+                if (!IsCldrKlid(name)) continue;
+                using var k = root.OpenSubKey(name);
+                if (k?.GetValue("Layout File") is not string file
+                    || !file.StartsWith("kbdnk", System.StringComparison.OrdinalIgnoreCase)) continue;
+                ushort lang = System.Convert.ToUInt16(name.Substring(4), 16);
+                string language = LanguageName(lang, out string badge);
+                string klid = name.ToUpperInvariant();
+                found.Add((new Entry(klid, klid, "layoutwin.desc.macCldr",
+                    Loc.T("layoutwin.group.macLang", language.ToUpper(System.Globalization.CultureInfo.CurrentCulture)), badge),
+                    language, k.GetValue("Layout Text") as string ?? klid));
+            }
+        }
+        catch { }
+        string mine = LanguageName(KeyboardLayoutSwitcher.DefaultInputLanguage(), out _);
+        var cmp = System.StringComparer.CurrentCultureIgnoreCase;
+        found.Sort((a, b) =>
+        {
+            int ma = a.Language == mine ? 0 : 1, mb = b.Language == mine ? 0 : 1;
+            if (ma != mb) return ma - mb;
+            int c = cmp.Compare(a.Language, b.Language);
+            return c != 0 ? c : cmp.Compare(a.Name, b.Name);
+        });
+        return found.ConvertAll(f => f.Entry);
+    }
+
+    // Idiomas com IME (método de entrada) no Windows e a sigla do selo.
+    private static readonly (ushort Lang, string Badge)[] ImeLanguages =
+    {
+        (0x0804, "简"), (0x1004, "简"), (0x0404, "繁"), (0x0C04, "繁"), (0x1404, "繁"),
+        (0x0411, "あ"), (0x0412, "한"),
+    };
+
+    /// <summary>
+    /// IMEs de chinês, japonês e coreano registrados no Windows (TSF). O tip completo
+    /// ("LLLL:{CLSID}{perfil}") vira a opção; o Windows adiciona o idioma na primeira vez.
+    /// </summary>
+    public static IReadOnlyList<Entry> Imes()
+    {
+        var list = new List<Entry>();
+        try
+        {
+            using var tips = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\CTF\TIP");
+            if (tips == null) return list;
+            var clsids = tips.GetSubKeyNames();
+            foreach (var (lang, badge) in ImeLanguages)
+                foreach (var clsid in clsids)
+                {
+                    using var lp = tips.OpenSubKey($@"{clsid}\LanguageProfile\0x0000{lang:x4}");
+                    if (lp == null) continue;
+                    foreach (var profile in lp.GetSubKeyNames())
+                    {
+                        string tip = $"{lang:X4}:{clsid.ToUpperInvariant()}{profile.ToUpperInvariant()}";
+                        if (!KeyboardLayoutSwitcher.IsImeTip(tip) || KeyboardLayoutSwitcher.ImeName(tip) == null) continue;
+                        list.Add(new Entry(tip, tip, "layoutwin.desc.ime." + lang.ToString("x4"),
+                            "layoutwin.group.cjk", badge));
+                    }
+                }
+        }
+        catch { }
+        return list;
+    }
+
+    /// <summary>Nome do idioma (na língua do Windows) e a sigla do selo (país ou idioma).</summary>
+    private static string LanguageName(ushort lang, out string badge)
+    {
+        try
+        {
+            var c = System.Globalization.CultureInfo.GetCultureInfo(lang);
+            string[] parts = c.Name.Split('-');
+            string last = parts[^1];
+            badge = (last.Length <= 3 && parts.Length > 1 ? last : parts[0]).ToUpperInvariant();
+            if (badge.Length > 3) badge = badge[..3];
+            string display = c.Parent is { Name.Length: > 0 } p && parts.Length > 1 && p.Name == parts[0]
+                ? p.DisplayName : c.DisplayName;
+            return display.Length > 0 ? char.ToUpper(display[0]) + display[1..] : c.Name;
+        }
+        catch
+        {
+            badge = "";
+            return $"{lang:X4}";
+        }
+    }
 
     /// <summary>Se o layout está registrado no Windows (os do Mac só existem depois do Setup).</summary>
     public static bool IsInstalled(string klid)
@@ -58,6 +160,7 @@ public static class LayoutCatalog
         {
             if (e.Setting == KeyboardLayoutSwitcher.Auto)
                 list.Add(e with { Klid = AutoKlid(KeyboardLayoutSwitcher.DefaultInputLanguage()) });
+            else if (e.Setting == KeyboardLayoutSwitcher.Off) { list.AddRange(Imes()); list.AddRange(MacLayouts()); list.Add(e); }
             else if (IsInstalled(e.Klid)) list.Add(e);
         }
         return list;
@@ -89,14 +192,29 @@ public static class LayoutCatalog
     /// "idioma do Windows:KLID".
     /// </summary>
     public static string SettingFor(Entry e) =>
-        e.Setting is KeyboardLayoutSwitcher.Auto or KeyboardLayoutSwitcher.Off
+        e.Setting is KeyboardLayoutSwitcher.Auto or KeyboardLayoutSwitcher.Off || KeyboardLayoutSwitcher.IsImeTip(e.Setting)
             ? e.Setting
-            : $"{KeyboardLayoutSwitcher.DefaultInputLanguage():X4}:{e.Klid}";
+            : $"{LanguageFor(e.Klid):X4}:{e.Klid}";
+
+    /// <summary>
+    /// Idioma usado com o layout: o do Windows quando o layout é do mesmo idioma ou de
+    /// inglês (ex.: Português (Brasil) + EUA-Internacional); senão o do próprio layout
+    /// (ex.: Russo - Mac fica com o idioma russo, para o Windows e os apps saberem).
+    /// </summary>
+    public static ushort LanguageFor(string klid)
+    {
+        ushort windows = KeyboardLayoutSwitcher.DefaultInputLanguage();
+        if (klid.Length != 8) return windows;
+        ushort lang = System.Convert.ToUInt16(klid.Substring(4), 16);
+        int primary = lang & 0x3FF;
+        return primary == 0x09 || primary == (windows & 0x3FF) ? windows : lang;
+    }
 
     /// <summary>KLID de uma opção gravada ("auto" = EUA-Internacional; "off" = vazio).</summary>
     public static string KlidOf(string setting)
     {
         if (setting == KeyboardLayoutSwitcher.Off) return "";
+        if (KeyboardLayoutSwitcher.IsImeTip(setting)) return setting;
         if (setting == KeyboardLayoutSwitcher.Auto || string.IsNullOrWhiteSpace(setting))
             return AutoKlid(KeyboardLayoutSwitcher.DefaultInputLanguage());
         return KeyboardLayoutSwitcher.TryParseTip(setting, out _, out var klid) ? klid : KeyboardLayoutSwitcher.UsInternationalKlid;
