@@ -98,17 +98,10 @@ public static class BluetoothPairing
     /// <summary>true quando há um adaptador Bluetooth ligado.</summary>
     public static bool HasRadio()
     {
-        try
-        {
-            var p = new BLUETOOTH_FIND_RADIO_PARAMS { dwSize = (uint)Marshal.SizeOf<BLUETOOTH_FIND_RADIO_PARAMS>() };
-            IntPtr find = BluetoothFindFirstRadio(ref p, out IntPtr radio);
-            if (find == IntPtr.Zero) return false;
-            CloseHandle(radio);
-            BluetoothFindRadioClose(find);
-            return true;
-        }
-        catch (DllNotFoundException) { return false; }
-        catch (EntryPointNotFoundException) { return false; }
+        IntPtr radio = OpenRadio();
+        if (radio == IntPtr.Zero) return false;
+        CloseHandle(radio);
+        return true;
     }
 
     /// <summary>
@@ -146,11 +139,32 @@ public static class BluetoothPairing
     public static PairResult Pair(ulong address, Action<string>? showPasskey, out int error)
     {
         error = 0;
-        if (!HasRadio()) return PairResult.NoRadio;
+        IntPtr radio = OpenRadio();
+        if (radio == IntPtr.Zero) return PairResult.NoRadio;
+        try { return PairWithRadio(radio, address, showPasskey, out error); }
+        finally { CloseHandle(radio); }
+    }
 
+    /// <summary>Abre o primeiro adaptador Bluetooth (feche com CloseHandle). IntPtr.Zero se não há.</summary>
+    private static IntPtr OpenRadio()
+    {
+        try
+        {
+            var p = new BLUETOOTH_FIND_RADIO_PARAMS { dwSize = (uint)Marshal.SizeOf<BLUETOOTH_FIND_RADIO_PARAMS>() };
+            IntPtr find = BluetoothFindFirstRadio(ref p, out IntPtr radio);
+            if (find == IntPtr.Zero) return IntPtr.Zero;
+            BluetoothFindRadioClose(find);
+            return radio;
+        }
+        catch (DllNotFoundException) { return IntPtr.Zero; }
+        catch (EntryPointNotFoundException) { return IntPtr.Zero; }
+    }
+
+    private static PairResult PairWithRadio(IntPtr radio, ulong address, Action<string>? showPasskey, out int error)
+    {
         var info = NewDeviceInfo();
         info.Address = address;
-        error = BluetoothGetDeviceInfo(IntPtr.Zero, ref info);
+        error = BluetoothGetDeviceInfo(radio, ref info);
         if (error != 0) { info = NewDeviceInfo(); info.Address = address; }
 
         // Pareamento antigo quebrado (o teclado foi pareado com outro aparelho): o Windows
@@ -162,7 +176,7 @@ public static class BluetoothPairing
             Thread.Sleep(500);
             info = NewDeviceInfo();
             info.Address = address;
-            BluetoothGetDeviceInfo(IntPtr.Zero, ref info);
+            BluetoothGetDeviceInfo(radio, ref info);
         }
 
         var state = new CallbackState(showPasskey);
@@ -173,7 +187,7 @@ public static class BluetoothPairing
             error = BluetoothRegisterForAuthenticationEx(ref info, out reg, cb, IntPtr.Zero);
             if (error != 0) reg = IntPtr.Zero;   // segue mesmo assim: o Windows pode mostrar o próprio aviso
 
-            error = BluetoothAuthenticateDeviceEx(IntPtr.Zero, IntPtr.Zero, ref info, IntPtr.Zero,
+            error = BluetoothAuthenticateDeviceEx(IntPtr.Zero, radio, ref info, IntPtr.Zero,
                 MITMProtectionNotRequiredGeneralBonding);
         }
         finally
@@ -187,7 +201,7 @@ public static class BluetoothPairing
 
         // Liga o serviço de teclado (HID). Em geral o Windows já liga sozinho; repetir não faz mal.
         var hid = HidServiceClass;
-        BluetoothSetServiceState(IntPtr.Zero, ref info, ref hid, BLUETOOTH_SERVICE_ENABLE);
+        BluetoothSetServiceState(radio, ref info, ref hid, BLUETOOTH_SERVICE_ENABLE);
         error = 0;
         return PairResult.Paired;
     }
@@ -237,6 +251,23 @@ public static class BluetoothPairing
     }
 
     // ---------- Utilidades ----------
+
+    /// <summary>Funções nativas usadas; o smoke test confere que todas existem na DLL.</summary>
+    public static readonly string[] NativeFunctions =
+    {
+        "BluetoothFindFirstRadio", "BluetoothFindRadioClose", "BluetoothFindFirstDevice", "BluetoothFindNextDevice",
+        "BluetoothFindDeviceClose", "BluetoothGetDeviceInfo", "BluetoothRemoveDevice", "BluetoothAuthenticateDeviceEx",
+        "BluetoothRegisterForAuthenticationEx", "BluetoothUnregisterAuthentication",
+        "BluetoothSendAuthenticationResponseEx", "BluetoothSetServiceState",
+    };
+
+    /// <summary>Funções de <see cref="NativeFunctions"/> que a DLL não exporta (vazio = tudo certo).</summary>
+    public static List<string> MissingNativeFunctions()
+    {
+        if (!NativeLibrary.TryLoad(Dll, typeof(BluetoothPairing).Assembly, null, out IntPtr h))
+            return NativeFunctions.ToList();
+        return NativeFunctions.Where(f => !NativeLibrary.TryGetExport(h, f, out _)).ToList();
+    }
 
     /// <summary>Tamanhos das estruturas nativas (para o smoke test conferir com o SDK do Windows x64).</summary>
     public static (int DeviceInfo, int SearchParams, int AuthResponse) NativeSizes()
@@ -311,9 +342,9 @@ public static class BluetoothPairing
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     internal delegate bool PFN_AUTHENTICATION_CALLBACK_EX(IntPtr pvParam, IntPtr pAuthCallbackParams);
 
-    // bthprops.cpl exporta todas (BluetoothApis.dll não tem as de autenticação:
-    // BluetoothAuthenticateDeviceEx & cia. davam "Entry point was not found").
-    private const string Dll = "bthprops.cpl";
+    // bthprops.cpl tem todas as funções. BluetoothApis.dll não exporta BluetoothAuthenticateDeviceEx
+    // (dava "Entry point was not found" na hora de parear).
+    internal const string Dll = "bthprops.cpl";
 
     [DllImport(Dll, SetLastError = true)]
     private static extern IntPtr BluetoothFindFirstRadio(ref BLUETOOTH_FIND_RADIO_PARAMS p, out IntPtr radio);

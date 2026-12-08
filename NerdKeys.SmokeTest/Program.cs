@@ -82,6 +82,8 @@ var btSizes = BluetoothPairing.NativeSizes();
 Check("BLUETOOTH_DEVICE_INFO tem 560 bytes", btSizes.DeviceInfo == 560);
 Check("BLUETOOTH_DEVICE_SEARCH_PARAMS tem 40 bytes (x64)", btSizes.SearchParams == 40);
 Check("BLUETOOTH_AUTHENTICATE_RESPONSE tem 48 bytes (x64)", btSizes.AuthResponse == 48);
+var btMissing = BluetoothPairing.MissingNativeFunctions();
+Check($"todas as funções Bluetooth existem na DLL (faltando: {string.Join(", ", btMissing)})", btMissing.Count == 0);
 Check("classe 0x002540 é teclado", BluetoothPairing.IsKeyboardClass(0x002540));
 Check("classe 0x002580 (mouse) não é teclado", !BluetoothPairing.IsKeyboardClass(0x002580));
 Check("endereço formatado", BluetoothPairing.FormatAddress(0x001122AABBCC) == "00:11:22:AA:BB:CC");
