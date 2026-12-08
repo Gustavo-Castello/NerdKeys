@@ -22,6 +22,9 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
   Bluetooth settings), pair the keyboard (the pairing assistant also opens by itself, including when the keyboard is
   removed from Bluetooth while NerdKeys is running), or just turn the keyboard on. It unlocks as soon as the keyboard
   connects.
+- **Tidier main window.** **Mac top row** and **Pair keyboard over Bluetooth…** moved to the right panel, under
+  **Open config folder**, and Language and Appearance now sit side by side, so the mappings toolbar only has the
+  buttons that work on the list.
 - If the keyboard was paired before but no longer connects (for example, after using it with a Mac), the assistant
   removes the old pairing and pairs it again.
 
