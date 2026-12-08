@@ -40,6 +40,8 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
 
     private volatile string _setting = Auto;
     private bool? _lastWasApple;
+    private bool _pending;           // trocou de teclado e ainda falta aplicar o layout
+    private IntPtr _pendingFrom;     // layout em uso quando a troca começou
     private IntPtr _otherHkl;        // layout que estava em uso no outro teclado
     private IntPtr _appleHkl;        // layout resolvido para o Magic Keyboard
     private string? _appleHklFor;    // para qual valor da opção o _appleHkl foi resolvido
@@ -172,21 +174,56 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
             _isApple[header.hDevice] = apple;
         }
 
-        if (_lastWasApple == apple) return;
-        _lastWasApple = apple;
-        // Win+Espaço / Alt+Shift (troca manual) ou atalho com Win/Alt: conta como troca
-        // de teclado, mas não mexe no layout, para não brigar com a escolha manual.
-        bool shortcut = kb.VKey is VK_LWIN or VK_RWIN or VK_MENU or 0xA4 or 0xA5
+        bool shortcut = kb.VKey is VK_LWIN or VK_RWIN or VK_MENU or 0xA4 or 0xA5 or VK_SHIFT or 0xA0 or 0xA1
+            or VK_CONTROL or 0xA2 or 0xA3
             || KeyDown(VK_LWIN) || KeyDown(VK_RWIN) || KeyDown(VK_MENU);
-        OnKeyboardChanged(apple, kb.MakeCode, (kb.Flags & RI_KEY_E0) != 0, shortcut);
+
+        if (_lastWasApple != apple)
+        {
+            _lastWasApple = apple;
+            _pending = true;
+            ForegroundTarget(out _pendingFrom);
+        }
+        else if (!_pending)
+        {
+            // Mesmo teclado de antes: no outro teclado, acompanha o layout em uso (inclusive
+            // uma troca manual com Win+Espaço), para voltar a ele da próxima vez.
+            if (!apple) RememberOtherLayout();
+            return;
+        }
+
+        // A troca só vale na primeira tecla que digita. Win+Espaço, Alt+Shift, Ctrl, Shift
+        // e atalhos com Win/Alt esperam: se a pessoa trocar o layout à mão nesse meio
+        // tempo, a escolha dela é respeitada.
+        if (shortcut) return;
+        _pending = false;
+        ForegroundTarget(out IntPtr now);
+        bool manual = _pendingFrom != IntPtr.Zero && now != IntPtr.Zero && !SameHkl(now, _pendingFrom);
+        OnKeyboardChanged(apple, kb.MakeCode, (kb.Flags & RI_KEY_E0) != 0, manual);
+    }
+
+    /// <summary>Guarda o layout em uso no outro teclado (se não for o do Magic Keyboard).</summary>
+    private void RememberOtherLayout()
+    {
+        if (_appleHkl == IntPtr.Zero) return;
+        ForegroundTarget(out IntPtr current);
+        if (current != IntPtr.Zero && !SameHkl(current, _appleHkl) && !SameHkl(current, _otherHkl))
+        {
+            _otherHkl = current;
+            CrashLog.Info("layout", $"outro teclado agora usa {current.ToInt64() & 0xFFFFFFFFL:X8}");
+        }
     }
 
     // ------------------------------------------------------------------ troca
 
-    private void OnKeyboardChanged(bool apple, ushort scan, bool e0, bool shortcut)
+    private void OnKeyboardChanged(bool apple, ushort scan, bool e0, bool manual)
     {
         string setting = _setting;
-        if (setting == Off) return;
+        if (setting == Off)
+        {
+            if (_appleHklFor != Off) { _appleHklFor = Off; _appleHkl = IntPtr.Zero; RemoveUnusedAdded(null, null); }
+            return;
+        }
 
         IntPtr target = ForegroundTarget(out IntPtr current);
         IntPtr appleHkl = ResolveAppleLayout(setting);
@@ -195,15 +232,23 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         // Saindo do outro teclado: guarda o layout dele (o que estava em uso, se não
         // for o do Magic Keyboard). Assim uma troca manual no outro teclado vale da
         // próxima vez também.
-        if (apple && current != IntPtr.Zero && !SameHkl(current, appleHkl)) _otherHkl = current;
+        if (apple && current != IntPtr.Zero && !SameHkl(current, appleHkl) && !manual) _otherHkl = current;
 
-        if (shortcut) return;
+        // Trocou o layout à mão logo ao mudar de teclado: vale a escolha da pessoa.
+        if (manual)
+        {
+            if (!apple && !SameHkl(current, appleHkl)) _otherHkl = current;
+            CrashLog.Info("layout", $"troca manual respeitada ({(apple ? "Magic Keyboard" : "outro teclado")})");
+            return;
+        }
 
         // Sempre aplica o layout do teclado em uso, mesmo depois de uma troca manual
         // (Win+Espaço): a escolha manual vale até a próxima troca de teclado.
         IntPtr wanted = apple ? appleHkl : OtherLayout(appleHkl);
         if (wanted == IntPtr.Zero || SameHkl(current, wanted)) return;
-        if (RequestLayout(target, wanted)) RetypeFirstKey(current, wanted, scan, e0);
+        bool ok = RequestLayout(target, wanted);
+        CrashLog.Info("layout", $"{(apple ? "Magic Keyboard" : "outro teclado")}: {current.ToInt64() & 0xFFFFFFFFL:X8} -> {wanted.ToInt64() & 0xFFFFFFFFL:X8} ({(ok ? "ok" : "falhou")})");
+        if (ok) RetypeFirstKey(current, wanted, scan, e0);
     }
 
     /// <summary>
@@ -248,7 +293,82 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
 
         _appleHkl = hkl;
         _appleHklFor = setting;
+        RemoveUnusedAdded(tip, _otherHkl != IntPtr.Zero ? TipFromHkl(_otherHkl) : null);
         return hkl;
+    }
+
+    // ------------------------------------------------------------------ limpeza
+
+    private static readonly object AddedGate = new();
+    private static string AddedFile => System.IO.Path.Combine(CrashLog.Directory, "added-layouts.txt");
+
+    /// <summary>
+    /// Layouts que o próprio NerdKeys pôs na lista do Windows. Na primeira vez, recupera
+    /// os de versões antigas pelo log ("InstallLayoutOrTip(...) = True").
+    /// </summary>
+    private static List<string> ReadAdded()
+    {
+        try
+        {
+            if (System.IO.File.Exists(AddedFile))
+                return new List<string>(System.IO.File.ReadAllLines(AddedFile)).FindAll(l => l.Length > 0);
+            var found = new List<string>();
+            if (System.IO.File.Exists(CrashLog.FilePath))
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(
+                    System.IO.File.ReadAllText(CrashLog.FilePath), @"InstallLayoutOrTip\(([0-9A-Fa-f]{4}:[^)]+)\) = True"))
+                    if (!found.Contains(m.Groups[1].Value)) found.Add(m.Groups[1].Value);
+            return found;
+        }
+        catch { return new List<string>(); }
+    }
+
+    private static void WriteAdded(List<string> tips)
+    {
+        try
+        {
+            System.IO.Directory.CreateDirectory(CrashLog.Directory);
+            System.IO.File.WriteAllLines(AddedFile, tips);
+        }
+        catch { }
+    }
+
+    private static void RememberAdded(string tip)
+    {
+        lock (AddedGate)
+        {
+            var tips = ReadAdded();
+            if (!tips.Exists(t => t.Equals(tip, StringComparison.OrdinalIgnoreCase))) tips.Add(tip);
+            WriteAdded(tips);
+        }
+    }
+
+    /// <summary>
+    /// Tira da lista do Windows os layouts que o NerdKeys adicionou e não usa mais (ex.: o
+    /// EUA-Internacional da 3.3 depois de passar para o layout do Mac), para sobrar só o
+    /// layout do outro teclado + o do Magic Keyboard. Nunca tira o layout padrão do Windows
+    /// nem um que a pessoa já tinha (só os que o NerdKeys pôs).
+    /// </summary>
+    private static void RemoveUnusedAdded(string? keep, string? alsoKeep)
+    {
+        lock (AddedGate)
+        {
+            var tips = ReadAdded();
+            if (tips.Count == 0) { WriteAdded(tips); return; }
+            IntPtr def = IntPtr.Zero;
+            string? defTip = SystemParametersInfo(SPI_GETDEFAULTINPUTLANG, 0, ref def, 0) ? TipFromHkl(def) : null;
+            var left = new List<string>();
+            foreach (var tip in tips)
+            {
+                if (tip.Equals(keep, StringComparison.OrdinalIgnoreCase)
+                    || tip.Equals(alsoKeep, StringComparison.OrdinalIgnoreCase)
+                    || tip.Equals(defTip, StringComparison.OrdinalIgnoreCase)) { left.Add(tip); continue; }
+                bool ok = false;
+                try { ok = InstallLayoutOrTip(tip, ILOT_UNINSTALL); } catch { }
+                CrashLog.Info("layout", $"removido da lista do Windows: {tip} ({(ok ? "ok" : "falhou")})");
+                if (!ok) left.Add(tip);
+            }
+            WriteAdded(left);
+        }
     }
 
     /// <summary>
@@ -276,7 +396,7 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         {
             bool ok = InstallLayoutOrTip(tip, 0);
             CrashLog.Info("layout", $"InstallLayoutOrTip({tip}) = {ok}");
-            if (ok) return;
+            if (ok) { RememberAdded(tip); return; }
         }
         catch (Exception ex) { CrashLog.Info("layout", $"InstallLayoutOrTip indisponível: {ex.Message}"); }
 
@@ -298,6 +418,7 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
                 UseShellExecute = false,
             });
             p?.WaitForExit(15000);
+            RememberAdded(tip);
         }
         catch (Exception ex) { CrashLog.Info("layout", $"Set-WinUserLanguageList falhou: {ex.Message}"); }
     }
@@ -830,6 +951,7 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
 
     [DllImport("input.dll", CharSet = CharSet.Unicode)]
     private static extern bool InstallLayoutOrTip(string tip, uint flags);
+    private const uint ILOT_UNINSTALL = 0x00000001;
 
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
     private static extern int SHLoadIndirectString(string source, StringBuilder output, int size, IntPtr reserved);

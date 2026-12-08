@@ -8,6 +8,12 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 
 ### Fixed
 - Picking a second layout that was not in Windows yet now adds it too (only the first one was added).
+- After a manual switch with Win+Space, the automatic switch kept the same layout on both keyboards. Now the other
+  keyboard always goes back to the layout it was last using, and a switch that starts with Win+Space, Alt+Shift,
+  Ctrl or Shift waits for the first key that types instead of being skipped.
+- Layouts that NerdKeys added to Windows and no longer uses (like the US-International from 3.3 once the Mac
+  layout takes over) are removed from the Windows list, so it shows only your keyboard's layout and the Magic
+  Keyboard's. Layouts you added yourself are never removed.
 
 ### Added
 - **Mac keyboard layouts.** NerdKeys now installs its own Mac-style layouts: **Português (Brasil) – Mac** and
