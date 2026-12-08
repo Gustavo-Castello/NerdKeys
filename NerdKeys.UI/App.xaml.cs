@@ -41,6 +41,7 @@ public partial class App : System.Windows.Application
     private System.Windows.Threading.DispatcherTimer? _topRowTimer;
     private System.Windows.Threading.DispatcherTimer? _usbTimer;
     private bool _usbWasPlugged;
+    private bool _startupPairChecked;
     private bool _usbChecking;
     private PairWindow? _pairWindow;
     private bool _hookEnabled = true;
@@ -601,7 +602,8 @@ public partial class App : System.Windows.Application
     /// Confere a cada 4 s se um Magic Keyboard foi ligado no cabo. Quando aparece (ou já
     /// está no cabo ao abrir o app) e nenhum teclado Apple está pareado pelo Bluetooth,
     /// abre o assistente: é o mais perto do "ligou o cabo, pareou" do Mac que dá para fazer
-    /// sem o protocolo da Apple.
+    /// sem o protocolo da Apple. Na primeira conferência depois de abrir o app, abre o
+    /// assistente se não há teclado Apple pareado, com ou sem cabo.
     /// </summary>
     private void StartUsbWatch()
     {
@@ -614,7 +616,18 @@ public partial class App : System.Windows.Application
             {
                 var (plugged, paired) = await Task.Run(() =>
                     (AppleUsbKeyboard.IsPlugged(), BluetoothPairing.HasPairedAppleKeyboard()));
-                if (plugged && !_usbWasPlugged && !paired)
+                if (!_startupPairChecked)
+                {
+                    // Ao abrir o app: sem teclado Apple pareado pelo Bluetooth, abre o assistente
+                    // mesmo sem cabo (uma vez por abertura; "Fechar" deixa para a próxima).
+                    _startupPairChecked = true;
+                    if (!paired)
+                    {
+                        CrashLog.Info("bt-pair", "App aberto sem teclado Apple pareado pelo Bluetooth: abrindo o assistente.");
+                        ShowPairWindow();
+                    }
+                }
+                else if (plugged && !_usbWasPlugged && !paired)
                 {
                     CrashLog.Info("bt-pair", "Teclado Apple no cabo sem pareamento Bluetooth: abrindo o assistente.");
                     ShowPairWindow();
