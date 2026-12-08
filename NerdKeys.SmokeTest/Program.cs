@@ -616,6 +616,21 @@ Check("HKL calculado bate com o do Windows 64 bits (sinal estendido)",
     && KeyboardLayoutSwitcher.SameHkl(new IntPtr(0xF0010416L), new IntPtr(unchecked((long)0xFFFFFFFFF0010416UL))));
 Check("HKL de pt-BR ABNT2 é 04160416",
     KeyboardLayoutSwitcher.ComputeHkl(0x0416, "00000416", null).ToInt64() == 0x04160416L);
+var kr = (string t, bool d) => new KeyboardLayoutSwitcher.KeyResult(t, d);
+Check("mesma letra nos dois layouts: não redigita",
+    KeyboardLayoutSwitcher.PlanRetype(kr("a", false), kr("a", false)).Count == 0);
+Check("caractere diferente: Backspace e a tecla de novo",
+    KeyboardLayoutSwitcher.PlanRetype(kr(";", false), kr("ç", false)).SequenceEqual(
+        new[] { KeyboardLayoutSwitcher.RetypeStep.Backspace, KeyboardLayoutSwitcher.RetypeStep.Key }));
+Check("acento pendente no layout antigo: Espaço, Backspace e a tecla",
+    KeyboardLayoutSwitcher.PlanRetype(kr("~", true), kr("~", true)).Count == 0
+    && KeyboardLayoutSwitcher.PlanRetype(kr("~", true), kr("'", true)).SequenceEqual(
+        new[] { KeyboardLayoutSwitcher.RetypeStep.Space, KeyboardLayoutSwitcher.RetypeStep.Backspace, KeyboardLayoutSwitcher.RetypeStep.Key }));
+Check("caractere no antigo e acento no novo: Backspace e a tecla",
+    KeyboardLayoutSwitcher.PlanRetype(kr("~", false), kr("", true)).SequenceEqual(
+        new[] { KeyboardLayoutSwitcher.RetypeStep.Backspace, KeyboardLayoutSwitcher.RetypeStep.Key }));
+Check("tecla que não digita nada (setas, Shift): não redigita",
+    KeyboardLayoutSwitcher.PlanRetype(kr("", false), kr("", false)).Count == 0);
 Check("opção padrão do layout é automático", new KeyMapperOptions().AppleKeyboardLayout == "auto");
 
 Console.WriteLine();

@@ -174,12 +174,12 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
 
         if (_lastWasApple == apple) return;
         _lastWasApple = apple;
-        OnKeyboardChanged(apple);
+        OnKeyboardChanged(apple, kb.MakeCode, (kb.Flags & RI_KEY_E0) != 0);
     }
 
     // ------------------------------------------------------------------ troca
 
-    private void OnKeyboardChanged(bool apple)
+    private void OnKeyboardChanged(bool apple, ushort scan, bool e0)
     {
         string setting = _setting;
         if (setting == Off) return;
@@ -191,14 +191,16 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
             IntPtr appleHkl = ResolveAppleLayout(setting);
             if (appleHkl == IntPtr.Zero) return;
             if (current != IntPtr.Zero && !SameHkl(current, appleHkl)) _otherHkl = current;
-            if (!SameHkl(current, appleHkl)) RequestLayout(target, appleHkl);
+            if (!SameHkl(current, appleHkl) && RequestLayout(target, appleHkl))
+                RetypeFirstKey(current, appleHkl, scan, e0);
         }
         else
         {
             // Só volta quando o layout ainda é o que o NerdKeys pôs (se a pessoa
             // trocou na mão, respeita a escolha dela).
-            if (_otherHkl != IntPtr.Zero && _appleHkl != IntPtr.Zero && SameHkl(current, _appleHkl))
-                RequestLayout(target, _otherHkl);
+            if (_otherHkl != IntPtr.Zero && _appleHkl != IntPtr.Zero && SameHkl(current, _appleHkl)
+                && RequestLayout(target, _otherHkl))
+                RetypeFirstKey(current, _otherHkl, scan, e0);
         }
     }
 
@@ -297,11 +299,110 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         return fg;
     }
 
-    private static void RequestLayout(IntPtr target, IntPtr hkl)
+    private static bool RequestLayout(IntPtr target, IntPtr hkl)
     {
-        if (target == IntPtr.Zero) return;
-        PostMessage(target, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);
+        if (target == IntPtr.Zero) return false;
+        return PostMessage(target, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);
     }
+
+    /// <summary>
+    /// A primeira tecla depois de trocar de teclado já chegou ao app no layout antigo
+    /// (o Windows só diz de qual aparelho ela veio depois de entregá-la). Se ela saiu
+    /// diferente do que sairia no layout novo, desfaz e digita de novo: Backspace (ou
+    /// Espaço + Backspace, se no layout antigo ela era um acento pendente) e a mesma
+    /// tecla física, que o app já lê no layout novo. O pedido de troca foi postado
+    /// antes, e mensagens postadas passam na frente das teclas na fila do app.
+    /// </summary>
+    private static void RetypeFirstKey(IntPtr oldHkl, IntPtr newHkl, ushort scan, bool e0)
+    {
+        try
+        {
+            if (scan == 0 || oldHkl == IntPtr.Zero) return;
+            // Atalhos (Ctrl, Alt, AltGr, ⊞/⌘) não digitam texto: nada a corrigir.
+            if (KeyDown(VK_CONTROL) || KeyDown(VK_MENU) || KeyDown(VK_LWIN) || KeyDown(VK_RWIN)) return;
+
+            var state = new byte[256];
+            if (KeyDown(VK_SHIFT)) state[VK_SHIFT] = 0x80;
+            if ((GetKeyState(VK_CAPITAL) & 1) != 0) state[VK_CAPITAL] = 0x01;
+
+            var before = Translate(scan, e0, state, oldHkl);
+            var after = Translate(scan, e0, state, newHkl);
+            var plan = PlanRetype(before, after);
+            if (plan.Count == 0) return;
+
+            var inputs = new List<INPUT>();
+            foreach (var step in plan)
+            {
+                if (step == RetypeStep.Space) AddScan(inputs, 0x39, false);
+                else if (step == RetypeStep.Backspace) AddScan(inputs, 0x0E, false);
+                else AddScan(inputs, scan, e0);
+            }
+            SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<INPUT>());
+        }
+        catch (Exception ex) { CrashLog.Write(ex, "layout"); }
+    }
+
+    /// <summary>Passos para redigitar a primeira tecla no layout novo.</summary>
+    public enum RetypeStep { Space, Backspace, Key }
+
+    /// <summary>
+    /// O que a tecla produz num layout: texto (vazio = nada) e se é acento pendente.
+    /// </summary>
+    public readonly record struct KeyResult(string Text, bool Dead);
+
+    /// <summary>
+    /// Decide como redigitar (função pura, testada). Vazio quando a tecla dá o mesmo
+    /// resultado nos dois layouts ou quando não digita nada em nenhum deles.
+    /// </summary>
+    public static List<RetypeStep> PlanRetype(KeyResult before, KeyResult after)
+    {
+        var plan = new List<RetypeStep>();
+        if (before == after) return plan;
+        if (!before.Dead && before.Text.Length == 0 && !after.Dead && after.Text.Length == 0) return plan;
+
+        // Acento pendente no layout antigo: Espaço o solta como caractere e o
+        // Backspace o apaga, deixando o app sem acento à espera.
+        if (before.Dead) { plan.Add(RetypeStep.Space); plan.Add(RetypeStep.Backspace); }
+        else if (before.Text.Length > 0) { for (int i = 0; i < before.Text.Length; i++) plan.Add(RetypeStep.Backspace); }
+        plan.Add(RetypeStep.Key);
+        return plan;
+    }
+
+    private static KeyResult Translate(ushort scan, bool e0, byte[] state, IntPtr hkl)
+    {
+        uint vk = MapVirtualKeyEx(scan | (e0 ? 0xE000u : 0u), MAPVK_VSC_TO_VK_EX, hkl);
+        if (vk == 0) return new KeyResult("", false);
+        var buf = new StringBuilder(8);
+        // Flag 4: não mexe no estado de acento pendente (Windows 10 1607+).
+        int n = ToUnicodeEx(vk, scan, state, buf, buf.Capacity, 4, hkl);
+        // Acento pendente: o buffer traz o acento (ex.: ~ no ABNT, ' no EUA-Internacional),
+        // para diferenciar acentos diferentes na mesma tecla física.
+        if (n < 0) return new KeyResult(buf.Length > 0 ? buf.ToString(0, 1) : "?", true);
+        string text = n > 0 ? buf.ToString(0, Math.Min(n, buf.Length)) : "";
+        // Controles (Enter, Tab, Esc, Backspace) são iguais em qualquer layout.
+        if (text.Length == 1 && char.IsControl(text[0])) text = "";
+        return new KeyResult(text, false);
+    }
+
+    private static void AddScan(List<INPUT> inputs, ushort scan, bool e0)
+    {
+        uint flags = KEYEVENTF_SCANCODE | (e0 ? KEYEVENTF_EXTENDEDKEY : 0);
+        foreach (bool up in new[] { false, true })
+        {
+            inputs.Add(new INPUT
+            {
+                type = INPUT_KEYBOARD,
+                ki = new KEYBDINPUT
+                {
+                    wScan = scan,
+                    dwFlags = flags | (up ? KEYEVENTF_KEYUP : 0),
+                    dwExtraInfo = NativeMethods.InjectedMarker,
+                },
+            });
+        }
+    }
+
+    private static bool KeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
     /// <summary>O HKL como está na lista do Windows (compara só os 32 bits baixos), ou zero.</summary>
     private static IntPtr FindLoaded(IntPtr hkl)
@@ -459,7 +560,33 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     private const uint RIDEV_INPUTSINK = 0x00000100, RIDEV_DEVNOTIFY = 0x00002000;
     private const uint RID_INPUT = 0x10000003, RIDI_DEVICENAME = 0x20000007;
     private const uint RIM_TYPEKEYBOARD = 1;
-    private const ushort RI_KEY_BREAK = 1;
+    private const ushort RI_KEY_BREAK = 1, RI_KEY_E0 = 2;
+    private const int VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12, VK_CAPITAL = 0x14, VK_LWIN = 0x5B, VK_RWIN = 0x5C;
+    private const uint MAPVK_VSC_TO_VK_EX = 3;
+    private const uint INPUT_KEYBOARD = 1, KEYEVENTF_EXTENDEDKEY = 0x1, KEYEVENTF_KEYUP = 0x2, KEYEVENTF_SCANCODE = 0x8;
+
+    // INPUT só com o teclado: o union tem o tamanho do MOUSEINPUT, então o tamanho é fixado.
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    private struct INPUT
+    {
+        [FieldOffset(0)] public uint type;
+        [FieldOffset(8)] public KEYBDINPUT ki;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KEYBDINPUT
+    {
+        public ushort wVk, wScan;
+        public uint dwFlags, time;
+        public IntPtr dwExtraInfo;
+    }
+
+    [DllImport("user32.dll")] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vk);
+    [DllImport("user32.dll")] private static extern short GetKeyState(int vk);
+    [DllImport("user32.dll")] private static extern uint MapVirtualKeyEx(uint code, uint mapType, IntPtr hkl);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int ToUnicodeEx(uint vk, uint scan, byte[] state, StringBuilder buf, int size, uint flags, IntPtr hkl);
     private const uint SPI_GETDEFAULTINPUTLANG = 0x0059;
     private static readonly IntPtr HWND_MESSAGE = new(-3);
 

@@ -178,8 +178,8 @@ Key files:
 
 - The fn fix works over **Bluetooth**. With the charge-only mode turned off, the keyboard uses the USB cable
   and fn is not available there (typing and ⌘ shortcuts still work).
-- The automatic layout switch asks the app in front to change layouts, so the very first key after switching
-  keyboards may still use the old layout. Apps running as administrator don't accept the request from NerdKeys.
+- The automatic layout switch asks the app in front to change layouts and retypes the first key in the new layout.
+  Apps running as administrator don't accept the request from NerdKeys.
 - Tested on one keyboard model (`0x0321`). Other Apple keyboards may need the patch offsets adjusted.
 - After re-pairing, or after a Windows update that rebuilds Bluetooth pairings, use
   **Fix fn on Apple keyboard** in the tray menu once (one administrator prompt).
