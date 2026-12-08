@@ -19,13 +19,18 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-# KLID, DLL, nome mostrado no Windows. Os KLIDs com "a0" na frente sao os de layouts
-# instalados por programas (como os gerados pelo MSKLC); os 4 ultimos digitos sao o idioma.
-$layouts = @(
-    @{ Klid = 'a0000409'; Dll = 'kbdnkus.dll'; Text = 'ABC - Mac (NerdKeys)' },
-    @{ Klid = 'a0000416'; Dll = 'kbdnkin.dll'; Text = 'Português (Brasil) - Mac (NerdKeys)' },
-    @{ Klid = 'a0010409'; Dll = 'kbdnkin.dll'; Text = 'US International - Mac (NerdKeys)' }
-)
+# A lista vem de layouts.json (gerado por layouts/generate.py), na pasta -Source:
+# os 3 layouts proprios do NerdKeys + todos os layouts do macOS (Unicode CLDR).
+# KLIDs com "a" na frente sao os de layouts instalados por programas; os 4 ultimos
+# digitos sao o idioma.
+function Get-LayoutList([string]$dir) {
+    $json = Join-Path $dir 'layouts.json'
+    if (-not (Test-Path $json)) { throw "layouts.json not found in '$dir'." }
+    $items = Get-Content $json -Raw -Encoding UTF8 | ConvertFrom-Json
+    return @($items | ForEach-Object {
+        @{ Klid = $_.klid.ToLowerInvariant(); Dll = $_.dll; Text = "$($_.text) (NerdKeys)" }
+    })
+}
 
 $root    = 'HKLM:\SYSTEM\CurrentControlSet\Control\Keyboard Layouts'
 $sys64   = Join-Path $env:SystemRoot 'System32'
@@ -58,17 +63,16 @@ function Get-UsedLayoutIds {
 }
 
 if ($Uninstall) {
-    foreach ($l in $layouts) {
-        Remove-Item (Join-Path $root $l.Klid) -Recurse -Force -ErrorAction SilentlyContinue
+    # Remove tudo o que aponta para uma DLL do NerdKeys (kbdnk*.dll), sem depender da lista.
+    Get-ChildItem $root | ForEach-Object {
+        $file = (Get-ItemProperty $_.PSPath -Name 'Layout File' -ErrorAction SilentlyContinue).'Layout File'
+        if ($file -and $file -like 'kbdnk*.dll') { Remove-Item $_.PSPath -Recurse -Force -ErrorAction SilentlyContinue }
     }
     foreach ($dir in $sys64, $sysWow) {
-        foreach ($dll in ($layouts | ForEach-Object { $_.Dll } | Select-Object -Unique)) {
-            $p = Join-Path $dir $dll
-            if (Test-Path $p) {
-                try { Remove-Item $p -Force } catch {
-                    # Em uso: renomeia; some no proximo reinicio/instalacao.
-                    try { Rename-Item $p "$dll.old$([DateTime]::UtcNow.Ticks)" -Force } catch { }
-                }
+        Get-ChildItem $dir -Filter 'kbdnk*.dll' -ErrorAction SilentlyContinue | ForEach-Object {
+            try { Remove-Item $_.FullName -Force } catch {
+                # Em uso: renomeia; some no proximo reinicio/instalacao.
+                try { Rename-Item $_.FullName "$($_.Name).old$([DateTime]::UtcNow.Ticks)" -Force } catch { }
             }
         }
         Remove-OldCopies $dir
@@ -79,6 +83,7 @@ if ($Uninstall) {
 if (-not $Source -or -not (Test-Path (Join-Path $Source 'x64'))) {
     throw "Layouts not found in '$Source'."
 }
+$layouts = Get-LayoutList $Source
 
 Remove-OldCopies $sys64
 Remove-OldCopies $sysWow

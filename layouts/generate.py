@@ -77,69 +77,288 @@ def us_international():
     keys["'6'"][1] = "dead:^"
     return keys
 
+# Layouts feitos à mão (KLID fixo: o app e o "Automático" dependem deles).
 LAYOUTS = [
-    # dll, texto, função das teclas, ç com agudo (português)
-    dict(dll="kbdnkus", text="ABC - Mac (NerdKeys)", keys=us_abc, cedilla=False),
-    dict(dll="kbdnkin", text="International - Mac (NerdKeys)", keys=us_international, cedilla=True),
+    dict(dll="kbdnkus", klid="a0000409", text="ABC - Mac", keys=us_abc, cedilla=False),
+    dict(dll="kbdnkin", klid="a0000416", text="Português (Brasil) - Mac", keys=us_international, cedilla=True,
+         extra_klids=[("a0010409", "US International - Mac")]),
 ]
+
+# Scan code de cada tecla do padrão americano (para os layouts feitos à mão).
+US_SCAN = {
+    "VK_OEM_3": 0x29, "'1'": 0x02, "'2'": 0x03, "'3'": 0x04, "'4'": 0x05, "'5'": 0x06, "'6'": 0x07, "'7'": 0x08,
+    "'8'": 0x09, "'9'": 0x0A, "'0'": 0x0B, "VK_OEM_MINUS": 0x0C, "VK_OEM_PLUS": 0x0D,
+    "'Q'": 0x10, "'W'": 0x11, "'E'": 0x12, "'R'": 0x13, "'T'": 0x14, "'Y'": 0x15, "'U'": 0x16, "'I'": 0x17,
+    "'O'": 0x18, "'P'": 0x19, "VK_OEM_4": 0x1A, "VK_OEM_6": 0x1B, "VK_OEM_5": 0x2B,
+    "'A'": 0x1E, "'S'": 0x1F, "'D'": 0x20, "'F'": 0x21, "'G'": 0x22, "'H'": 0x23, "'J'": 0x24, "'K'": 0x25,
+    "'L'": 0x26, "VK_OEM_1": 0x27, "VK_OEM_7": 0x28,
+    "'Z'": 0x2C, "'X'": 0x2D, "'C'": 0x2E, "'V'": 0x2F, "'B'": 0x30, "'N'": 0x31, "'M'": 0x32,
+    "VK_OEM_COMMA": 0x33, "VK_OEM_PERIOD": 0x34, "VK_OEM_2": 0x35, "VK_OEM_102": 0x56,
+}
+SCAN_US_VK = {v: k for k, v in US_SCAN.items()}
 
 # Ctrl + [ ] \ dão os caracteres de controle de sempre (Ctrl+[ = Esc nos terminais).
 CTRL = {"VK_OEM_4": "0x001B", "VK_OEM_6": "0x001D", "VK_OEM_5": "0x001C", "VK_OEM_102": "0x001C"}
 
+LETTERS = "aeiouyAEIOUYnNcCsSzZgGhHjJwWlLrR"
+
+
 def compose(accent, base, cedilla):
     comb, _ = ACCENTS[accent]
-    if cedilla and comb == "́" and base in "cC":
+    if cedilla and comb == "\u0301" and base in "cC":
         return "ç" if base == "c" else "Ç"
     out = unicodedata.normalize("NFC", base + comb)
     return out if len(out) == 1 else None
 
-def wch(c):
-    if c == "":
-        return "WCH_NONE"
-    return "0x%04X" % ord(c)
 
-def gen(layout):
+def hand_spec(layout):
+    """Converte um layout feito à mão no formato comum (scan -> colunas)."""
     keys = layout["keys"]()
-    dead_used = []
-    rows = []
+    spec = {"keys": {}, "caps": set(), "trans": {}}
     for vk, cols in keys.items():
-        caplok = "CAPLOK" if len(vk) == 3 and vk[1].isalpha() else "0"
-        # Letras: Shift+Option também segue o Caps Lock como no Mac? Não: só a camada normal.
-        out, deads = [], []
+        sc = US_SCAN[vk]
+        out = []
+        for c in cols:
+            out.append(("dead", c[5:]) if c.startswith("dead:") else ("text", c))
+        spec["keys"][sc] = out
+        if len(vk) == 3 and vk[1].isalpha():
+            spec["caps"].add(sc)
+    for vk, cols in keys.items():
         for c in cols:
             if c.startswith("dead:"):
                 a = c[5:]
-                out.append("WCH_DEAD")
-                deads.append(wch(a))
-                if a not in dead_used:
-                    dead_used.append(a)
+                t = spec["trans"].setdefault(a, {})
+                for b in LETTERS:
+                    r = compose(a, b, layout["cedilla"])
+                    if r:
+                        t[b] = r
+                t[" "] = ACCENTS[a][1]
+    spec["space"] = [" ", " ", "\u00a0", "\u00a0"]
+    return spec
+
+
+# ---------------------------------------------------------------- CLDR (layouts do macOS)
+# Dados: Unicode CLDR release-43, keyboards/osx (licença Unicode, ver layouts/CLDR-LICENSE.txt).
+
+ISO_SCAN = {"E00": 0x29, "B00": 0x56, "D13": 0x2B, "C12": 0x2B, "A03": 0x39}
+for i in range(1, 13):
+    ISO_SCAN["E%02d" % i] = 0x01 + i
+for i in range(1, 13):
+    ISO_SCAN["D%02d" % i] = 0x0F + i
+for i in range(1, 12):
+    ISO_SCAN["C%02d" % i] = 0x1D + i
+for i in range(1, 11):
+    ISO_SCAN["B%02d" % i] = 0x2B + i
+
+# Idioma (LANGID) de cada locale do CLDR, para o KLID.
+LANGID = {
+    "ar": 0x0401, "az": 0x042C, "be": 0x0423, "bg": 0x0402, "bn": 0x0445, "bo": 0x0451, "chr": 0x045C,
+    "ckb": 0x0492, "cs": 0x0405, "cy": 0x0452, "da": 0x0406, "de-AT": 0x0C07, "de-BE": 0x0407,
+    "de-CH": 0x0807, "de": 0x0407, "el": 0x0408, "el-POLYTON": 0x0408, "en-AU": 0x0C09, "en-CA": 0x1009,
+    "en-GB": 0x0809, "en": 0x0409, "es": 0x0C0A, "et": 0x0425, "fa-AF": 0x048C, "fa": 0x0429,
+    "fi": 0x040B, "fo": 0x0438, "fr-BE": 0x080C, "fr-CA": 0x0C0C, "fr-CH": 0x100C, "fr": 0x040C,
+    "ga": 0x083C, "gu": 0x0447, "haw": 0x0475, "he": 0x040D, "hi": 0x0439, "hr": 0x041A, "hu": 0x040E,
+    "hy": 0x042B, "hy-AREVMDA": 0x042B, "is": 0x040F, "it": 0x0410, "iu": 0x045D, "ka": 0x0437,
+    "kk": 0x043F, "km": 0x0453, "kn": 0x044B, "lt": 0x0427, "lv": 0x0426, "mi": 0x0481, "mk": 0x042F,
+    "ml": 0x044C, "ms": 0x043E, "mt": 0x043A, "my": 0x0455, "nb": 0x0414, "ne": 0x0461, "nl-BE": 0x0813,
+    "nl": 0x0413, "or": 0x0448, "pa": 0x0446, "pl": 0x0415, "ps": 0x0463, "pt-PT": 0x0816, "pt": 0x0416,
+    "ro": 0x0418, "ru": 0x0419, "se": 0x043B, "si": 0x045B, "sk": 0x041B, "sl": 0x0424, "sr-Latn": 0x081A,
+    "sr": 0x0C1A, "sv": 0x041D, "te": 0x044A, "th": 0x041E, "tr": 0x041F, "ug": 0x0480, "uk": 0x0422,
+    "ur": 0x0420, "uz-Arab": 0x0443, "vi": 0x042A,
+}
+
+import re
+import xml.etree.ElementTree as ET
+
+
+def unescape(text):
+    return re.sub(r"\\u\{([0-9A-Fa-f]+)\}", lambda m: chr(int(m.group(1), 16)), text)
+
+
+def state_of(modifiers):
+    """Estado (shift, opt) de um keyMap, ou None se exige cmd/ctrl/caps."""
+    if modifiers is None or modifiers == "":
+        return (False, False)
+    for alt in modifiers.split():
+        req = set()
+        for tok in alt.split("+"):
+            if tok.endswith("?"):
+                continue
+            tok = tok.rstrip("LR") if tok not in ("ctrl", "cmd") else tok
+            if tok in ("shiftL", "shiftR"):
+                tok = "shift"
+            if tok in ("optL", "optR"):
+                tok = "opt"
+            req.add(tok.replace("L", "").replace("R", "") if tok.startswith(("ctrl", "cmd")) else tok)
+        if req <= {"shift", "opt"}:
+            return ("shift" in req, "opt" in req)
+    return None
+
+
+def caps_only(modifiers):
+    if not modifiers:
+        return False
+    for alt in modifiers.split():
+        req = {t for t in alt.split("+") if not t.endswith("?")}
+        if req == {"caps"}:
+            return True
+    return False
+
+
+def cldr_spec(path):
+    root = ET.parse(path).getroot()
+    name = root.find("names/name").get("value")
+    trans = {}
+    tr = root.find("transforms")
+    if tr is not None:
+        for t in tr.findall("transform"):
+            f, to = unescape(t.get("from")), unescape(t.get("to"))
+            if len(f) == 2:
+                trans.setdefault(f[0], {})[f[1]] = to
+    states = {}
+    capsmap = {}
+    for km in root.findall("keyMap"):
+        mods = km.get("modifiers")
+        entries = {}
+        for m in km.findall("map"):
+            entries[m.get("iso")] = (unescape(m.get("to")), m.get("transform") != "no")
+        if caps_only(mods):
+            capsmap = entries
+            continue
+        st = state_of(mods)
+        if st is not None and st not in states:
+            states[st] = entries
+    order = [(False, False), (True, False), (False, True), (True, True)]
+    spec = {"name": name, "keys": {}, "caps": set(), "trans": {}, "space": [" ", " ", "\u00a0", "\u00a0"]}
+    used_dead = set()
+    for iso, sc in ISO_SCAN.items():
+        cols = []
+        for st in order:
+            text, can_dead = states.get(st, {}).get(iso, ("", True))
+            if len(text) == 1 and can_dead and text in trans:
+                cols.append(("dead", text))
+                used_dead.add(text)
             else:
-                out.append(wch(c))
-                deads.append("WCH_NONE")
-        # colunas: normal, shift, ctrl, altgr, shift+altgr
+                cols.append(("text", text if all(ord(c) >= 0x20 for c in text) else ""))
+        if iso == "A03":
+            spec["space"] = [c[1] if c[0] == "text" and c[1] else d for c, d in zip(cols, [" ", " ", "\u00a0", "\u00a0"])]
+            continue
+        if sc in spec["keys"] and iso == "C12":
+            continue
+        if all(c == ("text", "") for c in cols):
+            continue
+        spec["keys"][sc] = cols
+        n, sh = cols[0], cols[1]
+        cp = capsmap.get(iso)
+        if cp and n[0] == "text" and sh[0] == "text" and cp[0] == sh[1] and n[1] != sh[1]:
+            spec["caps"].add(sc)
+    spec["trans"] = {d: trans[d] for d in used_dead}
+    return spec
+
+
+# ---------------------------------------------------------------- VKs
+
+US_VK_BY_SCAN = {sc: vk for vk, sc in US_SCAN.items()}
+OEM_POOL = ["VK_OEM_1", "VK_OEM_2", "VK_OEM_3", "VK_OEM_4", "VK_OEM_5", "VK_OEM_6", "VK_OEM_7", "VK_OEM_8",
+            "VK_OEM_102", "VK_OEM_PLUS", "VK_OEM_MINUS", "VK_OEM_COMMA", "VK_OEM_PERIOD"]
+
+
+def assign_vks(spec):
+    """VK por tecla: letras seguem a letra que a tecla digita (atalhos como no Mac)."""
+    vk = {}
+    for sc in spec["keys"]:
+        vk[sc] = US_VK_BY_SCAN.get(sc, "VK_OEM_8")
+    for sc, cols in spec["keys"].items():
+        kind, text = cols[0]
+        if kind == "text" and len(text) == 1 and "a" <= text <= "z" and sc not in range(0x02, 0x0C):
+            vk[sc] = "'%s'" % text.upper()
+    # resolve repetidos: quem ficou com uma letra que outra tecla "tomou" recebe um OEM livre
+    seen = {}
+    for sc in sorted(spec["keys"]):
+        seen.setdefault(vk[sc], []).append(sc)
+    used = set(vk.values())
+    free = [o for o in OEM_POOL if o not in used]
+    for v, scs in seen.items():
+        if len(scs) > 1:
+            keep = [s for s in scs if spec["keys"][s][0][1].upper() == v.strip("'")] or scs[:1]
+            for s in scs:
+                if s not in keep[:1]:
+                    vk[s] = free.pop(0) if free else "VK_OEM_8"
+    return vk
+
+
+# ---------------------------------------------------------------- emissor
+
+def wch(c):
+    return "0x%04X" % ord(c)
+
+
+def emit(spec, title):
+    vks = assign_vks(spec)
+    rows, ligs = [], []
+    for sc in sorted(spec["keys"]):
+        cols = spec["keys"][sc]
+        vk = vks[sc]
+        out, dead = [], []
+        for i, (kind, text) in enumerate(cols):
+            if kind == "dead":
+                out.append("WCH_DEAD"); dead.append(wch(text))
+            elif text == "":
+                out.append("WCH_NONE"); dead.append("WCH_NONE")
+            else:
+                units = text.encode("utf-16-le")
+                n = len(units) // 2
+                if n == 1:
+                    out.append(wch(text))
+                elif n <= 4:
+                    out.append("WCH_LGTR")
+                    codes = [int.from_bytes(units[j:j + 2], "little") for j in range(0, len(units), 2)]
+                    col = [0, 1, 3, 4][i]
+                    ligs.append("    {%s, %d, {%s}}," % (vk, col, ", ".join("0x%04X" % c for c in codes + [0xF002] * (4 - n))))
+                else:
+                    out.append("WCH_NONE")
+                dead.append("WCH_NONE")
+        caplok = "CAPLOK" if sc in spec["caps"] else "0"
         cols5 = [out[0], out[1], CTRL.get(vk, "WCH_NONE"), out[2], out[3]]
-        dead5 = [deads[0], deads[1], "WCH_NONE", deads[2], deads[3]]
+        dead5 = [dead[0], dead[1], "WCH_NONE", dead[2], dead[3]]
         rows.append("    {%s, %s, {%s}}," % (vk, caplok, ", ".join(cols5)))
         if any(d != "WCH_NONE" for d in dead5):
             rows.append("    {0xFF, 0, {%s}}," % ", ".join(dead5))
-    # composições
+    sp = spec["space"]
+    space = "    { VK_SPACE, 0, { %s, %s, ' ', %s, %s } }," % tuple(wch(c[:1] or " ") for c in sp)
     trans = []
-    letters = "aeiouyAEIOUYnNcCsSzZgGhHjJwWlLrR"
-    for a in dead_used:
-        for b in letters:
-            r = compose(a, b, layout["cedilla"])
-            if r:
+    for a in sorted(spec["trans"]):
+        for b, r in sorted(spec["trans"][a].items()):
+            if len(r) == 1 and len(b) == 1 and ord(b) < 0x10000 and ord(r) < 0x10000:
                 trans.append("    DEADTRANS(0x%04X, 0x%04X, 0x%04X, 0x0000)," % (ord(b), ord(a), ord(r)))
-        trans.append("    DEADTRANS(0x0020, 0x%04X, 0x%04X, 0x0000)," % (ord(a), ord(ACCENTS[a][1])))
-    dead_names = "\n".join('    L"\\x%04X" L"%s",' % (ord(a), unicodedata.name(a, "ACCENT").title())
-                           for a in dead_used)
-    return TEMPLATE % dict(
-        text=layout["text"], dll=layout["dll"],
-        wchars5="\n".join(rows), deadtrans="\n".join(trans), deadnames=dead_names)
+    dead_names = "\n".join('    L"\\x%04X" L"%s",' % (ord(a), unicodedata.name(a, "DEAD KEY").title().replace('"', ""))
+                           for a in sorted(spec["trans"]))
+    # ausVK: T-macros do teclado americano, trocando as teclas de digitar
+    tvals = []
+    for sc in range(0x7F):
+        if sc in vks:
+            tvals.append(vks[sc])
+        else:
+            tvals.append(T_DEFAULT.get(sc, "T%02X" % sc))
+    ausvk = ",\n".join("    " + ", ".join(tvals[i:i + 8]) for i in range(0, len(tvals), 8))
+    lig_table = ""
+    lig_ref = "0, 0, NULL"
+    if ligs:
+        lig_table = "static ALLOC_SECTION_LDATA LIGATURE4 aLigature[] = {\n%s\n    { 0, 0, 0, 0, 0, 0 }\n};\n" % "\n".join(ligs)
+        lig_ref = "4, sizeof(aLigature[0]), (PLIGATURE1)aLigature"
+    return TEMPLATE % dict(text=title, ausvk=ausvk, wchars5="\n".join(rows), space=space,
+                           deadtrans="\n".join(trans), deadnames=dead_names, ligatures=lig_table, ligref=lig_ref, source="%(source)s")
+
+
+T_DEFAULT = {
+    0x36: "T36 | KBDEXT", 0x37: "T37 | KBDMULTIVK", 0x45: "T45 | KBDEXT | KBDMULTIVK", 0x46: "T46 | KBDMULTIVK",
+    **{sc: "T%02X | KBDNUMPAD | KBDSPECIAL" % sc for sc in (0x47, 0x48, 0x49, 0x4B, 0x4C, 0x4D, 0x4F, 0x50, 0x51, 0x52, 0x53)},
+}
 
 TEMPLATE = r'''//---------------------------------------------------------------------------
 // %(text)s
 // Gerado por layouts/generate.py (NerdKeys). Não edite à mão.
+// %(source)s
 //---------------------------------------------------------------------------
 
 #define KBD_TYPE 4
@@ -156,24 +375,7 @@ TEMPLATE = r'''//---------------------------------------------------------------
 #endif
 
 static ALLOC_SECTION_LDATA USHORT ausVK[] = {
-    T00, T01, T02, T03, T04, T05, T06, T07, T08, T09, T0A, T0B, T0C, T0D, T0E, T0F,
-    T10, T11, T12, T13, T14, T15, T16, T17, T18, T19, T1A, T1B, T1C, T1D, T1E, T1F,
-    T20, T21, T22, T23, T24, T25, T26, T27, T28, T29, T2A, T2B, T2C, T2D, T2E, T2F,
-    T30, T31, T32, T33, T34, T35,
-    T36 | KBDEXT,
-    T37 | KBDMULTIVK,
-    T38, T39, T3A, T3B, T3C, T3D, T3E, T3F, T40, T41, T42, T43, T44,
-    T45 | KBDEXT | KBDMULTIVK,
-    T46 | KBDMULTIVK,
-    T47 | KBDNUMPAD | KBDSPECIAL, T48 | KBDNUMPAD | KBDSPECIAL, T49 | KBDNUMPAD | KBDSPECIAL,
-    T4A,
-    T4B | KBDNUMPAD | KBDSPECIAL, T4C | KBDNUMPAD | KBDSPECIAL, T4D | KBDNUMPAD | KBDSPECIAL,
-    T4E,
-    T4F | KBDNUMPAD | KBDSPECIAL, T50 | KBDNUMPAD | KBDSPECIAL, T51 | KBDNUMPAD | KBDSPECIAL,
-    T52 | KBDNUMPAD | KBDSPECIAL, T53 | KBDNUMPAD | KBDSPECIAL,
-    T54, T55, T56, T57, T58, T59, T5A, T5B, T5C, T5D, T5E, T5F,
-    T60, T61, T62, T63, T64, T65, T66, T67, T68, T69, T6A, T6B, T6C, T6D, T6E, T6F,
-    T70, T71, T72, T73, T74, T75, T76, T77, T78, T79, T7A, T7B, T7C, T7D, T7E
+%(ausvk)s
 };
 
 static ALLOC_SECTION_LDATA VSC_VK aE0VscToVk[] = {
@@ -239,7 +441,7 @@ static ALLOC_SECTION_LDATA VK_TO_WCHARS3 aVkToWch3[] = {
 // normal, Shift, Ctrl, Option (AltGr), Shift+Option. Linhas 0xFF: acento da tecla de cima.
 static ALLOC_SECTION_LDATA VK_TO_WCHARS5 aVkToWch5[] = {
 %(wchars5)s
-    { VK_SPACE, 0, { ' ', ' ', ' ', 0x00A0, 0x00A0 } },
+%(space)s
     { 0, 0, 0, 0, 0, 0, 0 }
 };
 
@@ -293,6 +495,7 @@ static ALLOC_SECTION_LDATA DEADKEY aDeadKey[] = {
     { 0, 0, 0 }
 };
 
+%(ligatures)s
 static ALLOC_SECTION_LDATA KBDTABLES KbdTables = {
     &CharModifiers,
     aVkToWcharTable,
@@ -305,7 +508,7 @@ static ALLOC_SECTION_LDATA KBDTABLES KbdTables = {
     aE0VscToVk,
     aE1VscToVk,
     MAKELONG(KLLF_ALTGR, KBD_VERSION),
-    0, 0, NULL,
+    %(ligref)s,
     4, 0
 };
 
@@ -345,11 +548,78 @@ BEGIN
 END
 '''
 
+CLDR_URL = "https://codeload.github.com/unicode-org/cldr/tar.gz/refs/tags/release-43"
+
+
+def cldr_dir():
+    """Pasta com keyboards/osx do CLDR 43 (baixa uma vez para layouts/.cldr)."""
+    d = os.path.join(HERE, ".cldr")
+    osx = os.path.join(d, "keyboards", "osx")
+    if os.path.isdir(osx):
+        return osx
+    import io, tarfile, urllib.request
+    os.makedirs(d, exist_ok=True)
+    data = urllib.request.urlopen(CLDR_URL).read()
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+        for m in tar.getmembers():
+            parts = m.name.split("/", 1)
+            if len(parts) == 2 and (parts[1].startswith("keyboards/osx/") or parts[1] == "unicode-license.txt"):
+                m.name = parts[1]
+                tar.extract(m, d)
+    return osx
+
+
+NAME_FIX = {
+    "USInternational-PC": "U.S. International - PC", "FinnishSami-PC": "Finnish Sami - PC",
+    "NorwegianSami-PC": "Norwegian Sami - PC", "SwedishSami-PC": "Swedish Sami - PC",
+    "DVORAK - QWERTY CMD": "Dvorak - QWERTY Command", "Arabic-North_Africa": "Arabic - North Africa",
+    "Brazilian-ABNT2": "Brazilian - ABNT2", "TibetanOtaniUS": "Tibetan - Otani US",
+}
+
+
+def nice_name(name):
+    """Deixa o nome parecido com o do macOS ("Turkish-QWERTY-PC" -> "Turkish - QWERTY - PC")."""
+    name = NAME_FIX.get(name, name).replace("_", " ")
+    name = re.sub(r"(?<=\w)-(?=\w)", " - ", name)
+    return re.sub(r"\s+", " ", name).strip()
+
+
+def write(dll, code, title):
+    with open(os.path.join(OUT, dll + ".c"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(code)
+    with open(os.path.join(OUT, dll + ".rc"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(RC % dict(text=title.encode("ascii", "replace").decode(), dll=dll))
+
+
 if __name__ == "__main__":
+    import json, sys
     os.makedirs(OUT, exist_ok=True)
+    manifest = []
     for lay in LAYOUTS:
-        with open(os.path.join(OUT, lay["dll"] + ".c"), "w", encoding="utf-8", newline="\n") as f:
-            f.write(gen(lay))
-        with open(os.path.join(OUT, lay["dll"] + ".rc"), "w", encoding="ascii", newline="\n") as f:
-            f.write(RC % lay)
-        print("ok", lay["dll"])
+        spec = hand_spec(lay)
+        write(lay["dll"], emit(spec, lay["text"]).replace("%(source)s", "Tabela própria do NerdKeys"), lay["text"])
+        manifest.append(dict(dll=lay["dll"] + ".dll", klid=lay["klid"], text=lay["text"], group="nerdkeys"))
+        for klid, text in lay.get("extra_klids", []):
+            manifest.append(dict(dll=lay["dll"] + ".dll", klid=klid, text=text, group="nerdkeys"))
+
+    osx = sys.argv[1] if len(sys.argv) > 1 else cldr_dir()
+    counters = {}
+    seen = set()
+    files = sorted(f for f in os.listdir(osx) if f.endswith(".xml") and not f.startswith("_"))
+    for idx, f in enumerate(files):
+        locale = f.split("-t-k0-")[0]
+        lang = LANGID.get(locale) or LANGID.get(locale.split("-")[0]) or 0x0409
+        n = counters.get(lang, 0)
+        counters[lang] = n + 1
+        klid = "a1%02x%04x" % (n, lang)
+        dll = "kbdnk%03x" % idx
+        spec = cldr_spec(os.path.join(osx, f))
+        title = nice_name(spec["name"]) + " - Mac"
+        if title in seen:  # o mesmo layout aparece em mais de um idioma (ex.: Belgian)
+            continue
+        seen.add(title)
+        write(dll, emit(spec, title).replace("%(source)s", "Dados: Unicode CLDR 43, keyboards/osx/" + f), title)
+        manifest.append(dict(dll=dll + ".dll", klid=klid, text=title, group="mac", locale=locale))
+    with open(os.path.join(HERE, "layouts.json"), "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(manifest, fh, ensure_ascii=False, indent=1)
+    print(len(manifest), "layouts")

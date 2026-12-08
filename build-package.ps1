@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $MyInvocation.MyCommand.Path
 & (Join-Path $repo 'build-release.ps1') | Out-Null
 & (Join-Path $repo 'build-setup.ps1') | Out-Null
-& (Join-Path $repo 'build-layouts.ps1') | Out-Null
+& (Join-Path $repo 'build-layouts.ps1')
 
 $pay = Join-Path $repo 'dist\payload'
 if (Test-Path $pay) { Remove-Item $pay -Recurse -Force }
@@ -18,6 +18,7 @@ Copy-Item "$repo\publish\win-x64\NerdKeys.exe" "$pay\publish\win-x64"
 New-Item -ItemType Directory -Force "$pay\layouts\x64", "$pay\layouts\wow64" | Out-Null
 Copy-Item "$repo\layouts\bin\x64\*.dll" "$pay\layouts\x64"
 Copy-Item "$repo\layouts\bin\wow64\*.dll" "$pay\layouts\wow64"
+Copy-Item "$repo\layouts\layouts.json" "$pay\layouts"
 
 $zip = Join-Path $repo 'dist\NerdKeys-Setup.zip'
 if (Test-Path $zip) { Remove-Item $zip -Force }

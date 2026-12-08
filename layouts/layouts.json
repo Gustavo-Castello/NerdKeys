@@ -1,0 +1,958 @@
+[
+ {
+  "dll": "kbdnkus.dll",
+  "klid": "a0000409",
+  "text": "ABC - Mac",
+  "group": "nerdkeys"
+ },
+ {
+  "dll": "kbdnkin.dll",
+  "klid": "a0000416",
+  "text": "Português (Brasil) - Mac",
+  "group": "nerdkeys"
+ },
+ {
+  "dll": "kbdnkin.dll",
+  "klid": "a0010409",
+  "text": "US International - Mac",
+  "group": "nerdkeys"
+ },
+ {
+  "dll": "kbdnk000.dll",
+  "klid": "a1000401",
+  "text": "Arabic - AZERTY - Mac",
+  "group": "mac",
+  "locale": "ar"
+ },
+ {
+  "dll": "kbdnk001.dll",
+  "klid": "a1010401",
+  "text": "Arabic PC - Mac",
+  "group": "mac",
+  "locale": "ar"
+ },
+ {
+  "dll": "kbdnk002.dll",
+  "klid": "a1020401",
+  "text": "Arabic - QWERTY - Mac",
+  "group": "mac",
+  "locale": "ar"
+ },
+ {
+  "dll": "kbdnk003.dll",
+  "klid": "a1030401",
+  "text": "Arabic - North Africa - Mac",
+  "group": "mac",
+  "locale": "ar"
+ },
+ {
+  "dll": "kbdnk004.dll",
+  "klid": "a1040401",
+  "text": "Arabic - Mac",
+  "group": "mac",
+  "locale": "ar"
+ },
+ {
+  "dll": "kbdnk005.dll",
+  "klid": "a100042c",
+  "text": "Azeri - Mac",
+  "group": "mac",
+  "locale": "az"
+ },
+ {
+  "dll": "kbdnk006.dll",
+  "klid": "a1000423",
+  "text": "Byelorussian - Mac",
+  "group": "mac",
+  "locale": "be"
+ },
+ {
+  "dll": "kbdnk007.dll",
+  "klid": "a1000402",
+  "text": "Bulgarian - Phonetic - Mac",
+  "group": "mac",
+  "locale": "bg"
+ },
+ {
+  "dll": "kbdnk008.dll",
+  "klid": "a1010402",
+  "text": "Bulgarian - Mac",
+  "group": "mac",
+  "locale": "bg"
+ },
+ {
+  "dll": "kbdnk009.dll",
+  "klid": "a1000445",
+  "text": "Bangla - QWERTY - Mac",
+  "group": "mac",
+  "locale": "bn"
+ },
+ {
+  "dll": "kbdnk00a.dll",
+  "klid": "a1010445",
+  "text": "Bangla - Mac",
+  "group": "mac",
+  "locale": "bn"
+ },
+ {
+  "dll": "kbdnk00b.dll",
+  "klid": "a1000451",
+  "text": "Tibetan - QWERTY - Mac",
+  "group": "mac",
+  "locale": "bo"
+ },
+ {
+  "dll": "kbdnk00c.dll",
+  "klid": "a1010451",
+  "text": "Tibetan - Otani US - Mac",
+  "group": "mac",
+  "locale": "bo"
+ },
+ {
+  "dll": "kbdnk00d.dll",
+  "klid": "a100045c",
+  "text": "Cherokee - QWERTY - Mac",
+  "group": "mac",
+  "locale": "chr"
+ },
+ {
+  "dll": "kbdnk00e.dll",
+  "klid": "a101045c",
+  "text": "Cherokee - Nation - Mac",
+  "group": "mac",
+  "locale": "chr"
+ },
+ {
+  "dll": "kbdnk00f.dll",
+  "klid": "a1000492",
+  "text": "Kurdish - Sorani - Mac",
+  "group": "mac",
+  "locale": "ckb"
+ },
+ {
+  "dll": "kbdnk010.dll",
+  "klid": "a1000405",
+  "text": "Czech - QWERTY - Mac",
+  "group": "mac",
+  "locale": "cs"
+ },
+ {
+  "dll": "kbdnk011.dll",
+  "klid": "a1010405",
+  "text": "Czech - Mac",
+  "group": "mac",
+  "locale": "cs"
+ },
+ {
+  "dll": "kbdnk012.dll",
+  "klid": "a1000452",
+  "text": "Welsh - Mac",
+  "group": "mac",
+  "locale": "cy"
+ },
+ {
+  "dll": "kbdnk013.dll",
+  "klid": "a1000406",
+  "text": "Danish - Mac",
+  "group": "mac",
+  "locale": "da"
+ },
+ {
+  "dll": "kbdnk014.dll",
+  "klid": "a1000c07",
+  "text": "Austrian - Mac",
+  "group": "mac",
+  "locale": "de-AT"
+ },
+ {
+  "dll": "kbdnk015.dll",
+  "klid": "a1000407",
+  "text": "Belgian - Mac",
+  "group": "mac",
+  "locale": "de-BE"
+ },
+ {
+  "dll": "kbdnk016.dll",
+  "klid": "a1000807",
+  "text": "Swiss German - Mac",
+  "group": "mac",
+  "locale": "de-CH"
+ },
+ {
+  "dll": "kbdnk017.dll",
+  "klid": "a1010407",
+  "text": "German - Mac",
+  "group": "mac",
+  "locale": "de"
+ },
+ {
+  "dll": "kbdnk018.dll",
+  "klid": "a1000408",
+  "text": "Greek Polytonic - Mac",
+  "group": "mac",
+  "locale": "el-POLYTON"
+ },
+ {
+  "dll": "kbdnk019.dll",
+  "klid": "a1010408",
+  "text": "Greek - Mac",
+  "group": "mac",
+  "locale": "el"
+ },
+ {
+  "dll": "kbdnk01a.dll",
+  "klid": "a1000c09",
+  "text": "Australian - Mac",
+  "group": "mac",
+  "locale": "en-AU"
+ },
+ {
+  "dll": "kbdnk01b.dll",
+  "klid": "a1001009",
+  "text": "Canadian - Mac",
+  "group": "mac",
+  "locale": "en-CA"
+ },
+ {
+  "dll": "kbdnk01c.dll",
+  "klid": "a1000809",
+  "text": "British - PC - Mac",
+  "group": "mac",
+  "locale": "en-GB"
+ },
+ {
+  "dll": "kbdnk01d.dll",
+  "klid": "a1010809",
+  "text": "British - Mac",
+  "group": "mac",
+  "locale": "en-GB"
+ },
+ {
+  "dll": "kbdnk01e.dll",
+  "klid": "a1000409",
+  "text": "Colemak - Mac",
+  "group": "mac",
+  "locale": "en"
+ },
+ {
+  "dll": "kbdnk01f.dll",
+  "klid": "a1010409",
+  "text": "Dvorak - QWERTY Command - Mac",
+  "group": "mac",
+  "locale": "en"
+ },
+ {
+  "dll": "kbdnk020.dll",
+  "klid": "a1020409",
+  "text": "Dvorak - Mac",
+  "group": "mac",
+  "locale": "en"
+ },
+ {
+  "dll": "kbdnk021.dll",
+  "klid": "a1030409",
+  "text": "Dvorak - Left - Mac",
+  "group": "mac",
+  "locale": "en"
+ },
+ {
+  "dll": "kbdnk022.dll",
+  "klid": "a1040409",
+  "text": "Dvorak - Right - Mac",
+  "group": "mac",
+  "locale": "en"
+ },
+ {
+  "dll": "kbdnk023.dll",
+  "klid": "a1050409",
+  "text": "U.S. International - PC - Mac",
+  "group": "mac",
+  "locale": "en"
+ },
+ {
+  "dll": "kbdnk024.dll",
+  "klid": "a1060409",
+  "text": "US Extended - Mac",
+  "group": "mac",
+  "locale": "en"
+ },
+ {
+  "dll": "kbdnk025.dll",
+  "klid": "a1070409",
+  "text": "U.S. - Mac",
+  "group": "mac",
+  "locale": "en"
+ },
+ {
+  "dll": "kbdnk026.dll",
+  "klid": "a1000c0a",
+  "text": "Spanish - ISO - Mac",
+  "group": "mac",
+  "locale": "es"
+ },
+ {
+  "dll": "kbdnk027.dll",
+  "klid": "a1010c0a",
+  "text": "Spanish - Mac",
+  "group": "mac",
+  "locale": "es"
+ },
+ {
+  "dll": "kbdnk028.dll",
+  "klid": "a1000425",
+  "text": "Estonian - Mac",
+  "group": "mac",
+  "locale": "et"
+ },
+ {
+  "dll": "kbdnk029.dll",
+  "klid": "a100048c",
+  "text": "Afghan Dari - Mac",
+  "group": "mac",
+  "locale": "fa-AF"
+ },
+ {
+  "dll": "kbdnk02a.dll",
+  "klid": "a1000429",
+  "text": "Persian - ISIRI 2901 - Mac",
+  "group": "mac",
+  "locale": "fa"
+ },
+ {
+  "dll": "kbdnk02b.dll",
+  "klid": "a1010429",
+  "text": "Persian - QWERTY - Mac",
+  "group": "mac",
+  "locale": "fa"
+ },
+ {
+  "dll": "kbdnk02c.dll",
+  "klid": "a1020429",
+  "text": "Persian - Mac",
+  "group": "mac",
+  "locale": "fa"
+ },
+ {
+  "dll": "kbdnk02d.dll",
+  "klid": "a100040b",
+  "text": "Finnish Sami - PC - Mac",
+  "group": "mac",
+  "locale": "fi"
+ },
+ {
+  "dll": "kbdnk02e.dll",
+  "klid": "a101040b",
+  "text": "Finnish Extended - Mac",
+  "group": "mac",
+  "locale": "fi"
+ },
+ {
+  "dll": "kbdnk02f.dll",
+  "klid": "a102040b",
+  "text": "Finnish - Mac",
+  "group": "mac",
+  "locale": "fi"
+ },
+ {
+  "dll": "kbdnk030.dll",
+  "klid": "a1000438",
+  "text": "Faroese - Mac",
+  "group": "mac",
+  "locale": "fo"
+ },
+ {
+  "dll": "kbdnk032.dll",
+  "klid": "a1000c0c",
+  "text": "Canadian - CSA - Mac",
+  "group": "mac",
+  "locale": "fr-CA"
+ },
+ {
+  "dll": "kbdnk033.dll",
+  "klid": "a100100c",
+  "text": "Swiss French - Mac",
+  "group": "mac",
+  "locale": "fr-CH"
+ },
+ {
+  "dll": "kbdnk034.dll",
+  "klid": "a100040c",
+  "text": "French - PC - Mac",
+  "group": "mac",
+  "locale": "fr"
+ },
+ {
+  "dll": "kbdnk035.dll",
+  "klid": "a101040c",
+  "text": "French - numerical - Mac",
+  "group": "mac",
+  "locale": "fr"
+ },
+ {
+  "dll": "kbdnk036.dll",
+  "klid": "a102040c",
+  "text": "French - Mac",
+  "group": "mac",
+  "locale": "fr"
+ },
+ {
+  "dll": "kbdnk037.dll",
+  "klid": "a100083c",
+  "text": "Irish Extended - Mac",
+  "group": "mac",
+  "locale": "ga"
+ },
+ {
+  "dll": "kbdnk038.dll",
+  "klid": "a101083c",
+  "text": "Irish - Mac",
+  "group": "mac",
+  "locale": "ga"
+ },
+ {
+  "dll": "kbdnk039.dll",
+  "klid": "a1000447",
+  "text": "Gujarati - QWERTY - Mac",
+  "group": "mac",
+  "locale": "gu"
+ },
+ {
+  "dll": "kbdnk03a.dll",
+  "klid": "a1010447",
+  "text": "Gujarati - Mac",
+  "group": "mac",
+  "locale": "gu"
+ },
+ {
+  "dll": "kbdnk03b.dll",
+  "klid": "a1000475",
+  "text": "Hawaiian - Mac",
+  "group": "mac",
+  "locale": "haw"
+ },
+ {
+  "dll": "kbdnk03c.dll",
+  "klid": "a100040d",
+  "text": "Hebrew - QWERTY - Mac",
+  "group": "mac",
+  "locale": "he"
+ },
+ {
+  "dll": "kbdnk03d.dll",
+  "klid": "a101040d",
+  "text": "Hebrew - PC - Mac",
+  "group": "mac",
+  "locale": "he"
+ },
+ {
+  "dll": "kbdnk03e.dll",
+  "klid": "a102040d",
+  "text": "Hebrew - Mac",
+  "group": "mac",
+  "locale": "he"
+ },
+ {
+  "dll": "kbdnk03f.dll",
+  "klid": "a1000439",
+  "text": "Devanagari - QWERTY - Mac",
+  "group": "mac",
+  "locale": "hi"
+ },
+ {
+  "dll": "kbdnk040.dll",
+  "klid": "a1010439",
+  "text": "Devanagari - Mac",
+  "group": "mac",
+  "locale": "hi"
+ },
+ {
+  "dll": "kbdnk041.dll",
+  "klid": "a100041a",
+  "text": "Croatian - PC - Mac",
+  "group": "mac",
+  "locale": "hr"
+ },
+ {
+  "dll": "kbdnk042.dll",
+  "klid": "a101041a",
+  "text": "Croatian - Mac",
+  "group": "mac",
+  "locale": "hr"
+ },
+ {
+  "dll": "kbdnk043.dll",
+  "klid": "a100040e",
+  "text": "Hungarian - QWERTY - Mac",
+  "group": "mac",
+  "locale": "hu"
+ },
+ {
+  "dll": "kbdnk044.dll",
+  "klid": "a101040e",
+  "text": "Hungarian - Mac",
+  "group": "mac",
+  "locale": "hu"
+ },
+ {
+  "dll": "kbdnk045.dll",
+  "klid": "a100042b",
+  "text": "Armenian - Western QWERTY - Mac",
+  "group": "mac",
+  "locale": "hy-AREVMDA"
+ },
+ {
+  "dll": "kbdnk046.dll",
+  "klid": "a101042b",
+  "text": "Armenian - HM QWERTY - Mac",
+  "group": "mac",
+  "locale": "hy"
+ },
+ {
+  "dll": "kbdnk047.dll",
+  "klid": "a100040f",
+  "text": "Icelandic - Mac",
+  "group": "mac",
+  "locale": "is"
+ },
+ {
+  "dll": "kbdnk048.dll",
+  "klid": "a1000410",
+  "text": "Italian - Pro - Mac",
+  "group": "mac",
+  "locale": "it"
+ },
+ {
+  "dll": "kbdnk049.dll",
+  "klid": "a1010410",
+  "text": "Italian - Mac",
+  "group": "mac",
+  "locale": "it"
+ },
+ {
+  "dll": "kbdnk04a.dll",
+  "klid": "a100045d",
+  "text": "Inuktitut - Nutaaq - Mac",
+  "group": "mac",
+  "locale": "iu"
+ },
+ {
+  "dll": "kbdnk04b.dll",
+  "klid": "a101045d",
+  "text": "Inuktitut - QWERTY - Mac",
+  "group": "mac",
+  "locale": "iu"
+ },
+ {
+  "dll": "kbdnk04c.dll",
+  "klid": "a102045d",
+  "text": "Inuttitut Nunavik - Mac",
+  "group": "mac",
+  "locale": "iu"
+ },
+ {
+  "dll": "kbdnk04d.dll",
+  "klid": "a103045d",
+  "text": "Inuktitut - Nunavut - Mac",
+  "group": "mac",
+  "locale": "iu"
+ },
+ {
+  "dll": "kbdnk04e.dll",
+  "klid": "a1000437",
+  "text": "Georgian - QWERTY - Mac",
+  "group": "mac",
+  "locale": "ka"
+ },
+ {
+  "dll": "kbdnk04f.dll",
+  "klid": "a100043f",
+  "text": "Kazakh - Mac",
+  "group": "mac",
+  "locale": "kk"
+ },
+ {
+  "dll": "kbdnk050.dll",
+  "klid": "a1000453",
+  "text": "Khmer - Mac",
+  "group": "mac",
+  "locale": "km"
+ },
+ {
+  "dll": "kbdnk051.dll",
+  "klid": "a100044b",
+  "text": "Kannada - QWERTY - Mac",
+  "group": "mac",
+  "locale": "kn"
+ },
+ {
+  "dll": "kbdnk052.dll",
+  "klid": "a101044b",
+  "text": "Kannada - Mac",
+  "group": "mac",
+  "locale": "kn"
+ },
+ {
+  "dll": "kbdnk053.dll",
+  "klid": "a1000427",
+  "text": "Lithuanian - Mac",
+  "group": "mac",
+  "locale": "lt"
+ },
+ {
+  "dll": "kbdnk054.dll",
+  "klid": "a1000426",
+  "text": "Latvian - Mac",
+  "group": "mac",
+  "locale": "lv"
+ },
+ {
+  "dll": "kbdnk055.dll",
+  "klid": "a1000481",
+  "text": "Maori - Mac",
+  "group": "mac",
+  "locale": "mi"
+ },
+ {
+  "dll": "kbdnk056.dll",
+  "klid": "a100042f",
+  "text": "Macedonian - Mac",
+  "group": "mac",
+  "locale": "mk"
+ },
+ {
+  "dll": "kbdnk057.dll",
+  "klid": "a100044c",
+  "text": "Malayalam - QWERTY - Mac",
+  "group": "mac",
+  "locale": "ml"
+ },
+ {
+  "dll": "kbdnk058.dll",
+  "klid": "a101044c",
+  "text": "Malayalam - Mac",
+  "group": "mac",
+  "locale": "ml"
+ },
+ {
+  "dll": "kbdnk059.dll",
+  "klid": "a100043e",
+  "text": "Jawi - QWERTY - Mac",
+  "group": "mac",
+  "locale": "ms"
+ },
+ {
+  "dll": "kbdnk05a.dll",
+  "klid": "a100043a",
+  "text": "Maltese - Mac",
+  "group": "mac",
+  "locale": "mt"
+ },
+ {
+  "dll": "kbdnk05b.dll",
+  "klid": "a1000455",
+  "text": "Myanmar - QWERTY - Mac",
+  "group": "mac",
+  "locale": "my"
+ },
+ {
+  "dll": "kbdnk05c.dll",
+  "klid": "a1000414",
+  "text": "Norwegian Sami - PC - Mac",
+  "group": "mac",
+  "locale": "nb"
+ },
+ {
+  "dll": "kbdnk05d.dll",
+  "klid": "a1010414",
+  "text": "Norwegian Extended - Mac",
+  "group": "mac",
+  "locale": "nb"
+ },
+ {
+  "dll": "kbdnk05e.dll",
+  "klid": "a1020414",
+  "text": "Norwegian - Mac",
+  "group": "mac",
+  "locale": "nb"
+ },
+ {
+  "dll": "kbdnk05f.dll",
+  "klid": "a1000461",
+  "text": "Nepali - Mac",
+  "group": "mac",
+  "locale": "ne"
+ },
+ {
+  "dll": "kbdnk061.dll",
+  "klid": "a1000413",
+  "text": "Dutch - Mac",
+  "group": "mac",
+  "locale": "nl"
+ },
+ {
+  "dll": "kbdnk062.dll",
+  "klid": "a1000448",
+  "text": "Oriya - QWERTY - Mac",
+  "group": "mac",
+  "locale": "or"
+ },
+ {
+  "dll": "kbdnk063.dll",
+  "klid": "a1010448",
+  "text": "Oriya - Mac",
+  "group": "mac",
+  "locale": "or"
+ },
+ {
+  "dll": "kbdnk064.dll",
+  "klid": "a1000446",
+  "text": "Gurmukhi - QWERTY - Mac",
+  "group": "mac",
+  "locale": "pa"
+ },
+ {
+  "dll": "kbdnk065.dll",
+  "klid": "a1010446",
+  "text": "Gurmukhi - Mac",
+  "group": "mac",
+  "locale": "pa"
+ },
+ {
+  "dll": "kbdnk066.dll",
+  "klid": "a1000415",
+  "text": "Polish Pro - Mac",
+  "group": "mac",
+  "locale": "pl"
+ },
+ {
+  "dll": "kbdnk067.dll",
+  "klid": "a1010415",
+  "text": "Polish - Mac",
+  "group": "mac",
+  "locale": "pl"
+ },
+ {
+  "dll": "kbdnk068.dll",
+  "klid": "a1000463",
+  "text": "Afghan Pashto - Mac",
+  "group": "mac",
+  "locale": "ps"
+ },
+ {
+  "dll": "kbdnk069.dll",
+  "klid": "a1000816",
+  "text": "Portuguese - Mac",
+  "group": "mac",
+  "locale": "pt-PT"
+ },
+ {
+  "dll": "kbdnk06a.dll",
+  "klid": "a1000416",
+  "text": "Brazilian - ABNT2 - Mac",
+  "group": "mac",
+  "locale": "pt"
+ },
+ {
+  "dll": "kbdnk06b.dll",
+  "klid": "a1010416",
+  "text": "Brazilian - Mac",
+  "group": "mac",
+  "locale": "pt"
+ },
+ {
+  "dll": "kbdnk06c.dll",
+  "klid": "a1000418",
+  "text": "Romanian - Standard - Mac",
+  "group": "mac",
+  "locale": "ro"
+ },
+ {
+  "dll": "kbdnk06d.dll",
+  "klid": "a1010418",
+  "text": "Romanian - Mac",
+  "group": "mac",
+  "locale": "ro"
+ },
+ {
+  "dll": "kbdnk06e.dll",
+  "klid": "a1000419",
+  "text": "RussianWin - Mac",
+  "group": "mac",
+  "locale": "ru"
+ },
+ {
+  "dll": "kbdnk06f.dll",
+  "klid": "a1010419",
+  "text": "Russian - Phonetic - Mac",
+  "group": "mac",
+  "locale": "ru"
+ },
+ {
+  "dll": "kbdnk070.dll",
+  "klid": "a1020419",
+  "text": "Russian - Mac",
+  "group": "mac",
+  "locale": "ru"
+ },
+ {
+  "dll": "kbdnk071.dll",
+  "klid": "a100043b",
+  "text": "Northern Sami - Mac",
+  "group": "mac",
+  "locale": "se"
+ },
+ {
+  "dll": "kbdnk072.dll",
+  "klid": "a100045b",
+  "text": "Sinhala - QWERTY - Mac",
+  "group": "mac",
+  "locale": "si"
+ },
+ {
+  "dll": "kbdnk073.dll",
+  "klid": "a101045b",
+  "text": "Sinhala - Mac",
+  "group": "mac",
+  "locale": "si"
+ },
+ {
+  "dll": "kbdnk074.dll",
+  "klid": "a100041b",
+  "text": "Slovak - QWERTY - Mac",
+  "group": "mac",
+  "locale": "sk"
+ },
+ {
+  "dll": "kbdnk075.dll",
+  "klid": "a101041b",
+  "text": "Slovak - Mac",
+  "group": "mac",
+  "locale": "sk"
+ },
+ {
+  "dll": "kbdnk076.dll",
+  "klid": "a1000424",
+  "text": "Slovenian - Mac",
+  "group": "mac",
+  "locale": "sl"
+ },
+ {
+  "dll": "kbdnk077.dll",
+  "klid": "a100081a",
+  "text": "Serbian - Latin - Mac",
+  "group": "mac",
+  "locale": "sr-Latn"
+ },
+ {
+  "dll": "kbdnk078.dll",
+  "klid": "a1000c1a",
+  "text": "Serbian - Mac",
+  "group": "mac",
+  "locale": "sr"
+ },
+ {
+  "dll": "kbdnk079.dll",
+  "klid": "a100041d",
+  "text": "Swedish Sami - PC - Mac",
+  "group": "mac",
+  "locale": "sv"
+ },
+ {
+  "dll": "kbdnk07a.dll",
+  "klid": "a101041d",
+  "text": "Swedish - Pro - Mac",
+  "group": "mac",
+  "locale": "sv"
+ },
+ {
+  "dll": "kbdnk07b.dll",
+  "klid": "a102041d",
+  "text": "Swedish - Mac",
+  "group": "mac",
+  "locale": "sv"
+ },
+ {
+  "dll": "kbdnk07c.dll",
+  "klid": "a100044a",
+  "text": "Telugu - QWERTY - Mac",
+  "group": "mac",
+  "locale": "te"
+ },
+ {
+  "dll": "kbdnk07d.dll",
+  "klid": "a101044a",
+  "text": "Telugu - Mac",
+  "group": "mac",
+  "locale": "te"
+ },
+ {
+  "dll": "kbdnk07e.dll",
+  "klid": "a100041e",
+  "text": "Thai - PattaChote - Mac",
+  "group": "mac",
+  "locale": "th"
+ },
+ {
+  "dll": "kbdnk07f.dll",
+  "klid": "a101041e",
+  "text": "Thai - Mac",
+  "group": "mac",
+  "locale": "th"
+ },
+ {
+  "dll": "kbdnk080.dll",
+  "klid": "a100041f",
+  "text": "Turkish - QWERTY - PC - Mac",
+  "group": "mac",
+  "locale": "tr"
+ },
+ {
+  "dll": "kbdnk081.dll",
+  "klid": "a101041f",
+  "text": "Turkish - QWERTY - Mac",
+  "group": "mac",
+  "locale": "tr"
+ },
+ {
+  "dll": "kbdnk082.dll",
+  "klid": "a102041f",
+  "text": "Turkish - Mac",
+  "group": "mac",
+  "locale": "tr"
+ },
+ {
+  "dll": "kbdnk083.dll",
+  "klid": "a1000480",
+  "text": "Uyghur - Mac",
+  "group": "mac",
+  "locale": "ug"
+ },
+ {
+  "dll": "kbdnk084.dll",
+  "klid": "a1000422",
+  "text": "Ukrainian - Mac",
+  "group": "mac",
+  "locale": "uk"
+ },
+ {
+  "dll": "kbdnk085.dll",
+  "klid": "a1000420",
+  "text": "Urdu - Mac",
+  "group": "mac",
+  "locale": "ur"
+ },
+ {
+  "dll": "kbdnk086.dll",
+  "klid": "a1000443",
+  "text": "Afghan Uzbek - Mac",
+  "group": "mac",
+  "locale": "uz-Arab"
+ },
+ {
+  "dll": "kbdnk087.dll",
+  "klid": "a100042a",
+  "text": "Vietnamese - Mac",
+  "group": "mac",
+  "locale": "vi"
+ }
+]

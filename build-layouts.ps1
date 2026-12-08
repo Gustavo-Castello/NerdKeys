@@ -1,4 +1,4 @@
-# Compila os layouts de teclado do Mac (layouts\src\*.c, gerados por layouts\generate.py)
+﻿# Compila os layouts de teclado do Mac (layouts\src\*.c, gerados por layouts\generate.py)
 # em DLLs: layouts\bin\x64 (System32) e layouts\bin\wow64 (SysWOW64, para apps de 32 bits).
 # Precisa do Visual Studio (ou Build Tools) com o C++ e o SDK do Windows (o kbd.h vem do SDK).
 $ErrorActionPreference = 'Stop'
@@ -23,18 +23,19 @@ foreach ($t in $targets) {
     $out = Join-Path $bin $t.Name
     $obj = Join-Path $out 'obj'
     New-Item -ItemType Directory -Force $obj | Out-Null
+    # Um único .cmd por arquitetura (vcvarsall roda só uma vez; são ~140 layouts).
+    $lines = @('@echo off', "call `"$vcvars`" $($t.Arch) >nul || exit /b 1")
     foreach ($c in Get-ChildItem $src -Filter *.c) {
         $name = $c.BaseName
         $rc = Join-Path $src "$name.rc"
-        $cmd = @(
-            "call `"$vcvars`" $($t.Arch) >nul",
-            "cl /nologo /c /O1 /GS- /Zl /W3 /utf-8 /D_WINDOWS $($t.Defs) /Fo`"$obj\$name.obj`" `"$($c.FullName)`"",
-            "rc /nologo /fo `"$obj\$name.res`" `"$rc`"",
-            "link /nologo /DLL /NOENTRY /NODEFAULTLIB /SUBSYSTEM:NATIVE /MERGE:.rdata=.data /MERGE:.bss=.data /MERGE:.edata=.data /RELEASE /OUT:`"$out\$name.dll`" `"$obj\$name.obj`" `"$obj\$name.res`""
-        ) -join ' && '
-        cmd /c $cmd
-        if ($LASTEXITCODE -ne 0) { throw "Build of $name ($($t.Name)) failed." }
-        Write-Host "OK $($t.Name)\$name.dll"
+        $lines += "cl /nologo /c /O1 /GS- /Zl /W3 /utf-8 /D_WINDOWS $($t.Defs) /Fo`"$obj\$name.obj`" `"$($c.FullName)`" || (echo FAIL $name & exit /b 1)"
+        $lines += "rc /nologo /fo `"$obj\$name.res`" `"$rc`" || (echo FAIL $name & exit /b 1)"
+        $lines += "link /nologo /DLL /NOENTRY /NODEFAULTLIB /SUBSYSTEM:NATIVE /MERGE:.rdata=.data /MERGE:.bss=.data /MERGE:.edata=.data /RELEASE /OUT:`"$out\$name.dll`" `"$obj\$name.obj`" `"$obj\$name.res`" || (echo FAIL $name & exit /b 1)"
     }
+    $script = Join-Path $obj 'build.cmd'
+    Set-Content $script $lines -Encoding Ascii
+    cmd /c "`"$script`""
+    if ($LASTEXITCODE -ne 0) { throw "Build of the layouts ($($t.Name)) failed." }
+    Write-Host "OK $($t.Name): $((Get-ChildItem $out -Filter *.dll).Count) layouts"
     Remove-Item $obj -Recurse -Force
 }
