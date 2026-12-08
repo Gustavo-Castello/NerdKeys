@@ -610,7 +610,10 @@ Check("lê o tip pt-BR + EUA-Internacional",
     KeyboardLayoutSwitcher.TryParseTip("0416:00020409", out ushort tipLang, out string tipKlid) && tipLang == 0x0416 && tipKlid == "00020409");
 Check("tip inválido é recusado", !KeyboardLayoutSwitcher.TryParseTip("auto", out _, out _));
 Check("HKL de pt-BR + EUA-Internacional é F0010416",
-    KeyboardLayoutSwitcher.ComputeHkl(0x0416, "00020409", 1).ToInt64() == 0xF0010416L);
+    (KeyboardLayoutSwitcher.ComputeHkl(0x0416, "00020409", 1).ToInt64() & 0xFFFFFFFFL) == 0xF0010416L);
+Check("HKL calculado bate com o do Windows 64 bits (sinal estendido)",
+    KeyboardLayoutSwitcher.ComputeHkl(0x0416, "00020409", 1) == new IntPtr(unchecked((long)0xFFFFFFFFF0010416UL))
+    && KeyboardLayoutSwitcher.SameHkl(new IntPtr(0xF0010416L), new IntPtr(unchecked((long)0xFFFFFFFFF0010416UL))));
 Check("HKL de pt-BR ABNT2 é 04160416",
     KeyboardLayoutSwitcher.ComputeHkl(0x0416, "00000416", null).ToInt64() == 0x04160416L);
 Check("opção padrão do layout é automático", new KeyMapperOptions().AppleKeyboardLayout == "auto");

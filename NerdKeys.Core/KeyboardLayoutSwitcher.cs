@@ -190,14 +190,14 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         {
             IntPtr appleHkl = ResolveAppleLayout(setting);
             if (appleHkl == IntPtr.Zero) return;
-            if (current != IntPtr.Zero && current != appleHkl) _otherHkl = current;
-            if (current != appleHkl) RequestLayout(target, appleHkl);
+            if (current != IntPtr.Zero && !SameHkl(current, appleHkl)) _otherHkl = current;
+            if (!SameHkl(current, appleHkl)) RequestLayout(target, appleHkl);
         }
         else
         {
             // Só volta quando o layout ainda é o que o NerdKeys pôs (se a pessoa
             // trocou na mão, respeita a escolha dela).
-            if (_otherHkl != IntPtr.Zero && _appleHkl != IntPtr.Zero && current == _appleHkl)
+            if (_otherHkl != IntPtr.Zero && _appleHkl != IntPtr.Zero && SameHkl(current, _appleHkl))
                 RequestLayout(target, _otherHkl);
         }
     }
@@ -211,13 +211,15 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         if (!TryParseTip(tip, out ushort lang, out string klid)) return IntPtr.Zero;
 
         IntPtr hkl = ComputeHkl(lang, klid, ReadLayoutId(klid));
-        if (!IsLoaded(hkl) && !_installTried)
+        if (FindLoaded(hkl) == IntPtr.Zero && !_installTried)
         {
             _installTried = true;
             InstallLayout(tip, lang);
-            for (int i = 0; i < 20 && !IsLoaded(hkl); i++) Thread.Sleep(100);
+            for (int i = 0; i < 20 && FindLoaded(hkl) == IntPtr.Zero; i++) Thread.Sleep(100);
         }
-        if (!IsLoaded(hkl))
+        IntPtr loaded = FindLoaded(hkl);
+        if (loaded != IntPtr.Zero) hkl = loaded; // usa exatamente o valor que o Windows devolve
+        else
         {
             CrashLog.Info("layout", $"layout {tip} (HKL {hkl.ToInt64():X8}) não está disponível");
             return IntPtr.Zero;
@@ -301,11 +303,16 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         PostMessage(target, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);
     }
 
-    private static bool IsLoaded(IntPtr hkl)
+    /// <summary>O HKL como está na lista do Windows (compara só os 32 bits baixos), ou zero.</summary>
+    private static IntPtr FindLoaded(IntPtr hkl)
     {
-        foreach (var h in LoadedLayouts()) if (h == hkl) return true;
-        return false;
+        foreach (var h in LoadedLayouts()) if (SameHkl(h, hkl)) return h;
+        return IntPtr.Zero;
     }
+
+    /// <summary>Compara HKLs pelos 32 bits baixos (o 64 bits pode estender o sinal).</summary>
+    public static bool SameHkl(IntPtr a, IntPtr b) =>
+        (a.ToInt64() & 0xFFFFFFFFL) == (b.ToInt64() & 0xFFFFFFFFL);
 
     /// <summary>Layouts na lista de idiomas do usuário (os que o Win+Espaço alterna).</summary>
     public static IntPtr[] LoadedLayouts()
@@ -419,7 +426,9 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     {
         uint k = uint.Parse(klid, NumberStyles.HexNumber);
         uint device = layoutId is int id ? 0xF000u | (uint)(id & 0x0FFF) : (k & 0xFFFF);
-        return new IntPtr((long)((device << 16) | lang));
+        // O HKL é um handle de 32 bits que o Windows de 64 bits devolve com extensão de
+        // sinal (F0010416 vira FFFFFFFFF0010416): converte via int para bater com a lista.
+        return new IntPtr(unchecked((int)((device << 16) | lang)));
     }
 
     private static int? ReadLayoutId(string klid)
