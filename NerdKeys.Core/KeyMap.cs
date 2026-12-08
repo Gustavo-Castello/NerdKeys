@@ -210,6 +210,14 @@ public class KeyMapperOptions
     [JsonProperty("theme")]
     public string Theme { get; set; } = "auto";
 
+    /// <summary>
+    /// Layout do Windows ao digitar no Magic Keyboard: "auto" (idioma do Windows +
+    /// Estados Unidos-Internacional, padrão), "off" (não trocar) ou um layout
+    /// "LLLL:KKKKKKKK". Ao voltar a digitar em outro teclado, volta o layout anterior.
+    /// </summary>
+    [JsonProperty("appleKeyboardLayout")]
+    public string AppleKeyboardLayout { get; set; } = "auto";
+
     [JsonProperty("maps")]
     public List<KeyMap> Maps { get; set; } = new();
 }

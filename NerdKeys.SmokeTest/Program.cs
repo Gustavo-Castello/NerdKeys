@@ -597,6 +597,24 @@ Check("depois que a primeira fecha, uma nova cópia pode abrir", depoisEhPrincip
     }
 }
 
+// ---------- Layout do Magic Keyboard ----------
+Check("caminho Bluetooth da Apple (VID 004C) é Magic Keyboard",
+    KeyboardLayoutSwitcher.IsAppleDevicePath(@"\\?\HID#{00001124-0000-1000-8000-00805f9b34fb}_VID&0001004c_PID&029c&Col01#8&1&0&0000#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}"));
+Check("caminho USB da Apple (VID 05AC) é Magic Keyboard",
+    KeyboardLayoutSwitcher.IsAppleDevicePath(@"\\?\HID#VID_05AC&PID_029C&MI_00#7&2a&0&0000#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}"));
+Check("teclado Dell não é Magic Keyboard",
+    !KeyboardLayoutSwitcher.IsAppleDevicePath(@"\\?\HID#VID_413C&PID_2113&MI_00#7&1&0&0000#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}"));
+Check("teclado Bluetooth de outra marca não é Magic Keyboard",
+    !KeyboardLayoutSwitcher.IsAppleDevicePath(@"\\?\HID#{00001124-0000-1000-8000-00805f9b34fb}_VID&0002046d_PID&b35b&Col01#8&1"));
+Check("lê o tip pt-BR + EUA-Internacional",
+    KeyboardLayoutSwitcher.TryParseTip("0416:00020409", out ushort tipLang, out string tipKlid) && tipLang == 0x0416 && tipKlid == "00020409");
+Check("tip inválido é recusado", !KeyboardLayoutSwitcher.TryParseTip("auto", out _, out _));
+Check("HKL de pt-BR + EUA-Internacional é F0010416",
+    KeyboardLayoutSwitcher.ComputeHkl(0x0416, "00020409", 1).ToInt64() == 0xF0010416L);
+Check("HKL de pt-BR ABNT2 é 04160416",
+    KeyboardLayoutSwitcher.ComputeHkl(0x0416, "00000416", null).ToInt64() == 0x04160416L);
+Check("opção padrão do layout é automático", new KeyMapperOptions().AppleKeyboardLayout == "auto");
+
 Console.WriteLine();
 Console.WriteLine(failures == 0 ? "TODOS OS TESTES PASSARAM." : $"{failures} TESTE(S) FALHARAM.");
 return failures == 0 ? 0 : 1;

@@ -37,6 +37,7 @@ public partial class App : System.Windows.Application
     private bool _updating;
     private BatteryTrayIcon? _battery;
     private AppleKeyboardWatcher? _appleWatcher;
+    private KeyboardLayoutSwitcher? _layoutSwitcher;
     private bool _autoPatching;
     private System.Windows.Threading.DispatcherTimer? _topRowTimer;
     private System.Windows.Threading.DispatcherTimer? _usbTimer;
@@ -257,6 +258,14 @@ public partial class App : System.Windows.Application
         _battery.HideRequested += () => SetBatteryIconVisible(false);
     }
 
+    /// <summary>Layout do Magic Keyboard ("auto", "off" ou "LLLL:KKKKKKKK"): aplica e salva.</summary>
+    public void SetAppleKeyboardLayout(string setting)
+    {
+        _options.AppleKeyboardLayout = setting;
+        if (_layoutSwitcher != null) _layoutSwitcher.Setting = setting;
+        try { _config.Save(_options); } catch { /* segue em memória */ }
+    }
+
     /// <summary>Mostra/esconde o ícone de bateria e salva a preferência.</summary>
     public void SetBatteryIconVisible(bool show)
     {
@@ -300,6 +309,15 @@ public partial class App : System.Windows.Application
         _appleWatcher = new AppleKeyboardWatcher();
         _appleWatcher.UnpatchedKeyboardDetected += OnUnpatchedKeyboardDetected;
         _appleWatcher.Start();
+
+        // Digitou no Magic Keyboard: Windows vai para o layout com acentos do Mac
+        // (idioma do Windows + EUA-Internacional); em outro teclado, volta ao anterior.
+        try
+        {
+            _layoutSwitcher = new KeyboardLayoutSwitcher { Setting = _options.AppleKeyboardLayout };
+            _layoutSwitcher.Start();
+        }
+        catch (Exception ex) { CrashLog.Write(ex, "layout"); }
 
         // Teclado no cabo e ainda sem Bluetooth: abre o assistente de pareamento sozinho.
         StartUsbWatch();
@@ -793,6 +811,7 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         try { _appleWatcher?.Dispose(); } catch { /* ignora */ }
+        try { _layoutSwitcher?.Dispose(); } catch { /* ignora */ }
         try { _updateTimer?.Dispose(); } catch { /* ignora */ }
         try { _battery?.Dispose(); } catch { /* ignora */ }
         try { _tray.Visible = false; _tray.Dispose(); } catch { /* ignora */ }

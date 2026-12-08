@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
@@ -77,6 +78,7 @@ public partial class MainWindow : Window
             if (code == (_options.Theme ?? "auto")) ThemeCombo.SelectedItem = item;
         }
         if (ThemeCombo.SelectedItem == null) ThemeCombo.SelectedIndex = 0;
+        FillLayoutCombo();
         _loadingStartup = false;
 
         // Salva e aplica automaticamente quando a lista muda (add/remove/editar linha).
@@ -465,6 +467,52 @@ public partial class MainWindow : Window
         try { _config.Save(_options); } catch { /* segue em memória */ }
         Theme.Apply(code); // vale na hora, inclusive para esta janela
         SetSaved(Loc.T("win.theme.saved"), Verde);
+    }
+
+    /// <summary>
+    /// Opções de layout do Magic Keyboard: automático, não trocar e os layouts já na
+    /// lista do Windows (além do escolhido, se ele ainda não estiver lá).
+    /// </summary>
+    private void FillLayoutCombo()
+    {
+        string current = string.IsNullOrWhiteSpace(_options.AppleKeyboardLayout) ? KeyboardLayoutSwitcher.Auto : _options.AppleKeyboardLayout;
+        var choices = new List<(string tag, string text)>();
+        try
+        {
+            choices.Add((KeyboardLayoutSwitcher.Auto,
+                Loc.T("layout.auto", KeyboardLayoutSwitcher.DescribeTip(KeyboardLayoutSwitcher.AutoTip()))));
+        }
+        catch { choices.Add((KeyboardLayoutSwitcher.Auto, Loc.T("layout.auto", "EUA-Internacional"))); }
+        choices.Add((KeyboardLayoutSwitcher.Off, Loc.T("layout.off")));
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var hkl in KeyboardLayoutSwitcher.LoadedLayouts())
+            {
+                var tip = KeyboardLayoutSwitcher.TipFromHkl(hkl);
+                if (tip != null && seen.Add(tip)) choices.Add((tip, KeyboardLayoutSwitcher.DescribeTip(tip)));
+            }
+        }
+        catch { /* sem lista: fica com automático e não trocar */ }
+        if (current != KeyboardLayoutSwitcher.Auto && current != KeyboardLayoutSwitcher.Off && seen.Add(current))
+            choices.Add((current, KeyboardLayoutSwitcher.DescribeTip(current)));
+
+        foreach (var (tag, text) in choices)
+        {
+            var item = new System.Windows.Controls.ComboBoxItem { Content = text, Tag = tag };
+            LayoutCombo.Items.Add(item);
+            if (string.Equals(tag, current, StringComparison.OrdinalIgnoreCase)) LayoutCombo.SelectedItem = item;
+        }
+        if (LayoutCombo.SelectedItem == null) LayoutCombo.SelectedIndex = 0;
+    }
+
+    private void Layout_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (_loadingStartup || LayoutCombo.SelectedItem is not System.Windows.Controls.ComboBoxItem item) return;
+        string code = (string)item.Tag;
+        if (code == _options.AppleKeyboardLayout) return;
+        (System.Windows.Application.Current as App)?.SetAppleKeyboardLayout(code);
+        SetSaved(Loc.T("win.layout.saved"), Verde);
     }
 
     private async void CableChargeOnly_Click(object sender, RoutedEventArgs e)

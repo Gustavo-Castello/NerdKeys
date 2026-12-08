@@ -4,6 +4,16 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.3.0] - 2026-12-08
+
+### Added
+- **Keyboard layout follows the keyboard you type on.** As soon as you type on the Magic Keyboard, Windows switches
+  to your language with the **US-International** layout (for example, Portuguese (Brazil) – US-International), so
+  accents work the Mac way (' + e = é, ~ + a = ã, " + u = ü). Type on another keyboard and Windows goes back to the
+  layout you had. If the layout is not in Windows yet, NerdKeys adds it on its own. It is on by default; under
+  **Keyboard layout** you can pick another layout or choose **Don't switch**. If you change the layout by hand,
+  NerdKeys keeps your choice until you switch keyboards again.
+
 ## [3.2.0] - 2026-12-08
 
 ### Added

@@ -1,0 +1,552 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using Microsoft.Win32;
+
+namespace NerdKeys.Core;
+
+/// <summary>
+/// Troca o layout do teclado do Windows conforme o teclado em que a pessoa está
+/// digitando: no Magic Keyboard usa um layout com acentuação no padrão americano
+/// (por padrão, o idioma do Windows + "Estados Unidos-Internacional"); ao voltar a
+/// digitar em outro teclado, volta ao layout que estava antes.
+///
+/// O hook de baixo nível não diz de qual aparelho veio a tecla, então aqui usamos
+/// Raw Input (RIDEV_INPUTSINK) numa janela só de mensagens: cada WM_INPUT traz o
+/// handle do aparelho, e o caminho dele (VID 004C no Bluetooth, 05AC no cabo) diz
+/// se é o teclado da Apple. Só lê as teclas; não bloqueia nem altera nada.
+/// </summary>
+public sealed class KeyboardLayoutSwitcher : IDisposable
+{
+    /// <summary>KLID do layout "Estados Unidos-Internacional".</summary>
+    public const string UsInternationalKlid = "00020409";
+
+    /// <summary>Valor da opção: automático (idioma do Windows + EUA-Internacional).</summary>
+    public const string Auto = "auto";
+
+    /// <summary>Valor da opção: não trocar o layout.</summary>
+    public const string Off = "off";
+
+    private Thread? _thread;
+    private uint _threadId;
+    private IntPtr _hwnd;
+    private WndProc? _wndProc; // mantido vivo enquanto a janela existir
+    private readonly ManualResetEventSlim _started = new(false);
+    private readonly Dictionary<IntPtr, bool> _isApple = new();
+
+    private volatile string _setting = Auto;
+    private bool? _lastWasApple;
+    private IntPtr _otherHkl;        // layout que estava em uso no outro teclado
+    private IntPtr _appleHkl;        // layout resolvido para o Magic Keyboard
+    private string? _appleHklFor;    // para qual valor da opção o _appleHkl foi resolvido
+    private bool _installTried;
+
+    /// <summary>
+    /// Opção do usuário: <see cref="Auto"/>, <see cref="Off"/> ou um layout no formato
+    /// "LLLL:KKKKKKKK" (idioma:KLID, ex.: "0416:00020409").
+    /// </summary>
+    public string Setting
+    {
+        get => _setting;
+        set => _setting = string.IsNullOrWhiteSpace(value) ? Auto : value.Trim();
+    }
+
+    public void Start()
+    {
+        if (_thread != null) return;
+        _started.Reset();
+        _thread = new Thread(Run) { IsBackground = true, Name = "NerdKeys.LayoutSwitcher" };
+        _thread.SetApartmentState(ApartmentState.STA);
+        _thread.Start();
+        _started.Wait(TimeSpan.FromSeconds(5));
+    }
+
+    public void Stop()
+    {
+        if (_thread == null) return;
+        if (_threadId != 0) PostThreadMessage(_threadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+        _thread.Join(TimeSpan.FromSeconds(2));
+        _thread = null;
+    }
+
+    public void Dispose()
+    {
+        Stop();
+        _started.Dispose();
+    }
+
+    // ------------------------------------------------------------------ thread
+
+    private void Run()
+    {
+        try
+        {
+            _threadId = GetCurrentThreadId();
+            _wndProc = WindowProc;
+            var wc = new WNDCLASSEX
+            {
+                cbSize = (uint)Marshal.SizeOf<WNDCLASSEX>(),
+                lpfnWndProc = Marshal.GetFunctionPointerForDelegate(_wndProc),
+                hInstance = GetModuleHandle(null),
+                lpszClassName = "NerdKeys.LayoutSwitcher." + Environment.ProcessId,
+            };
+            RegisterClassEx(ref wc);
+            _hwnd = CreateWindowEx(0, wc.lpszClassName, "", 0, 0, 0, 0, 0, HWND_MESSAGE, IntPtr.Zero, wc.hInstance, IntPtr.Zero);
+            if (_hwnd == IntPtr.Zero)
+            {
+                CrashLog.Info("layout", $"CreateWindowEx falhou ({Marshal.GetLastWin32Error()})");
+                return;
+            }
+
+            var rid = new[]
+            {
+                new RAWINPUTDEVICE { usUsagePage = 0x01, usUsage = 0x06, dwFlags = RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, hwndTarget = _hwnd },
+            };
+            if (!RegisterRawInputDevices(rid, 1, (uint)Marshal.SizeOf<RAWINPUTDEVICE>()))
+                CrashLog.Info("layout", $"RegisterRawInputDevices falhou ({Marshal.GetLastWin32Error()})");
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex, "layout");
+            return;
+        }
+        finally
+        {
+            _started.Set();
+        }
+
+        while (GetMessage(out MSG msg, IntPtr.Zero, 0, 0) > 0)
+        {
+            TranslateMessage(ref msg);
+            DispatchMessage(ref msg);
+        }
+
+        try { DestroyWindow(_hwnd); } catch { }
+        _hwnd = IntPtr.Zero;
+    }
+
+    private IntPtr WindowProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam)
+    {
+        try
+        {
+            if (msg == WM_INPUT) OnRawInput(lParam);
+            else if (msg == WM_INPUT_DEVICE_CHANGE) _isApple.Remove(lParam); // handle pode ser reaproveitado
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex, "layout");
+        }
+        return DefWindowProc(hwnd, msg, wParam, lParam);
+    }
+
+    private readonly byte[] _buffer = new byte[64];
+
+    private void OnRawInput(IntPtr hRawInput)
+    {
+        uint headerSize = (uint)Marshal.SizeOf<RAWINPUTHEADER>();
+        uint size = (uint)_buffer.Length;
+        var handle = GCHandle.Alloc(_buffer, GCHandleType.Pinned);
+        RAWINPUTHEADER header;
+        RAWKEYBOARD kb;
+        try
+        {
+            IntPtr p = handle.AddrOfPinnedObject();
+            if (GetRawInputData(hRawInput, RID_INPUT, p, ref size, headerSize) == unchecked((uint)-1)) return;
+            header = Marshal.PtrToStructure<RAWINPUTHEADER>(p);
+            if (header.dwType != RIM_TYPEKEYBOARD) return;
+            kb = Marshal.PtrToStructure<RAWKEYBOARD>(p + (int)headerSize);
+        }
+        finally { handle.Free(); }
+
+        // Tecla injetada (SendInput, inclusive as do próprio NerdKeys) vem sem aparelho.
+        if (header.hDevice == IntPtr.Zero) return;
+        if ((kb.Flags & RI_KEY_BREAK) != 0) return; // só o pressionar decide
+
+        if (!_isApple.TryGetValue(header.hDevice, out bool apple))
+        {
+            apple = IsAppleDevicePath(GetDeviceName(header.hDevice));
+            _isApple[header.hDevice] = apple;
+        }
+
+        if (_lastWasApple == apple) return;
+        _lastWasApple = apple;
+        OnKeyboardChanged(apple);
+    }
+
+    // ------------------------------------------------------------------ troca
+
+    private void OnKeyboardChanged(bool apple)
+    {
+        string setting = _setting;
+        if (setting == Off) return;
+
+        IntPtr target = ForegroundTarget(out IntPtr current);
+
+        if (apple)
+        {
+            IntPtr appleHkl = ResolveAppleLayout(setting);
+            if (appleHkl == IntPtr.Zero) return;
+            if (current != IntPtr.Zero && current != appleHkl) _otherHkl = current;
+            if (current != appleHkl) RequestLayout(target, appleHkl);
+        }
+        else
+        {
+            // Só volta quando o layout ainda é o que o NerdKeys pôs (se a pessoa
+            // trocou na mão, respeita a escolha dela).
+            if (_otherHkl != IntPtr.Zero && _appleHkl != IntPtr.Zero && current == _appleHkl)
+                RequestLayout(target, _otherHkl);
+        }
+    }
+
+    /// <summary>Resolve (e instala, se faltar) o layout a usar no Magic Keyboard.</summary>
+    private IntPtr ResolveAppleLayout(string setting)
+    {
+        if (_appleHkl != IntPtr.Zero && _appleHklFor == setting) return _appleHkl;
+
+        string tip = setting == Auto ? AutoTip() : setting;
+        if (!TryParseTip(tip, out ushort lang, out string klid)) return IntPtr.Zero;
+
+        IntPtr hkl = ComputeHkl(lang, klid, ReadLayoutId(klid));
+        if (!IsLoaded(hkl) && !_installTried)
+        {
+            _installTried = true;
+            InstallLayout(tip, lang);
+            for (int i = 0; i < 20 && !IsLoaded(hkl); i++) Thread.Sleep(100);
+        }
+        if (!IsLoaded(hkl))
+        {
+            CrashLog.Info("layout", $"layout {tip} (HKL {hkl.ToInt64():X8}) não está disponível");
+            return IntPtr.Zero;
+        }
+
+        _appleHkl = hkl;
+        _appleHklFor = setting;
+        return hkl;
+    }
+
+    /// <summary>
+    /// Tip automático: idioma do layout padrão do Windows + EUA-Internacional
+    /// (ex.: Português (Brasil) → "0416:00020409").
+    /// </summary>
+    public static string AutoTip()
+    {
+        ushort lang = DefaultInputLanguage();
+        return $"{lang:X4}:{UsInternationalKlid}";
+    }
+
+    /// <summary>Idioma do layout de entrada padrão do Windows (LANGID).</summary>
+    public static ushort DefaultInputLanguage()
+    {
+        IntPtr hkl = IntPtr.Zero;
+        if (SystemParametersInfo(SPI_GETDEFAULTINPUTLANG, 0, ref hkl, 0) && hkl != IntPtr.Zero)
+            return (ushort)(hkl.ToInt64() & 0xFFFF);
+        return (ushort)(GetKeyboardLayout(0).ToInt64() & 0xFFFF);
+    }
+
+    private static void InstallLayout(string tip, ushort lang)
+    {
+        try
+        {
+            bool ok = InstallLayoutOrTip(tip, 0);
+            CrashLog.Info("layout", $"InstallLayoutOrTip({tip}) = {ok}");
+            if (ok) return;
+        }
+        catch (Exception ex) { CrashLog.Info("layout", $"InstallLayoutOrTip indisponível: {ex.Message}"); }
+
+        // Plano B: lista de idiomas do usuário pelo PowerShell (sem admin).
+        try
+        {
+            string tag = CultureInfo.GetCultureInfo(lang).Name;
+            string script =
+                "$l = Get-WinUserLanguageList; " +
+                $"$x = $l | Where-Object LanguageTag -eq '{tag}'; " +
+                $"if (-not $x) {{ $l.Add('{tag}'); $x = $l | Where-Object LanguageTag -eq '{tag}' }}; " +
+                $"if ($x.InputMethodTips -notcontains '{tip}') {{ $x.InputMethodTips.Add('{tip}') }}; " +
+                "Set-WinUserLanguageList $l -Force";
+            using var p = Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = "-NoProfile -NonInteractive -WindowStyle Hidden -Command \"" + script + "\"",
+                CreateNoWindow = true,
+                UseShellExecute = false,
+            });
+            p?.WaitForExit(15000);
+        }
+        catch (Exception ex) { CrashLog.Info("layout", $"Set-WinUserLanguageList falhou: {ex.Message}"); }
+    }
+
+    /// <summary>
+    /// Janela que deve receber o pedido de troca (a com o foco, dentro do app em
+    /// primeiro plano) e o layout em uso nela.
+    /// </summary>
+    private static IntPtr ForegroundTarget(out IntPtr currentHkl)
+    {
+        currentHkl = IntPtr.Zero;
+        IntPtr fg = GetForegroundWindow();
+        if (fg == IntPtr.Zero) return IntPtr.Zero;
+        uint tid = GetWindowThreadProcessId(fg, out _);
+        currentHkl = GetKeyboardLayout(tid);
+        var info = new GUITHREADINFO { cbSize = (uint)Marshal.SizeOf<GUITHREADINFO>() };
+        if (GetGUIThreadInfo(tid, ref info) && info.hwndFocus != IntPtr.Zero) return info.hwndFocus;
+        return fg;
+    }
+
+    private static void RequestLayout(IntPtr target, IntPtr hkl)
+    {
+        if (target == IntPtr.Zero) return;
+        PostMessage(target, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);
+    }
+
+    private static bool IsLoaded(IntPtr hkl)
+    {
+        foreach (var h in LoadedLayouts()) if (h == hkl) return true;
+        return false;
+    }
+
+    /// <summary>Layouts na lista de idiomas do usuário (os que o Win+Espaço alterna).</summary>
+    public static IntPtr[] LoadedLayouts()
+    {
+        int n = GetKeyboardLayoutList(0, null);
+        if (n <= 0) return Array.Empty<IntPtr>();
+        var list = new IntPtr[n];
+        n = GetKeyboardLayoutList(n, list);
+        if (n < list.Length) Array.Resize(ref list, Math.Max(n, 0));
+        return list;
+    }
+
+    // ------------------------------------------------------------------ nomes
+
+    /// <summary>Converte um HKL carregado em tip "LLLL:KKKKKKKK" (para gravar na opção).</summary>
+    public static string? TipFromHkl(IntPtr hkl)
+    {
+        long v = hkl.ToInt64();
+        ushort lang = (ushort)(v & 0xFFFF);
+        ushort device = (ushort)((v >> 16) & 0xFFFF);
+        string? klid = null;
+        if ((device & 0xF000) == 0xF000)
+        {
+            int layoutId = device & 0x0FFF;
+            try
+            {
+                using var root = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Keyboard Layouts");
+                if (root != null)
+                {
+                    foreach (var name in root.GetSubKeyNames())
+                    {
+                        using var k = root.OpenSubKey(name);
+                        if (k?.GetValue("Layout Id") is string id &&
+                            int.TryParse(id, NumberStyles.HexNumber, null, out int parsed) && parsed == layoutId)
+                        {
+                            klid = name.ToUpperInvariant();
+                            break;
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+        else
+        {
+            klid = device.ToString("X8");
+        }
+        return klid == null ? null : $"{lang:X4}:{klid}";
+    }
+
+    /// <summary>Nome amigável de um tip, ex.: "Português (Brasil) – Estados Unidos-Internacional".</summary>
+    public static string DescribeTip(string tip)
+    {
+        if (!TryParseTip(tip, out ushort lang, out string klid)) return tip;
+        string language;
+        try { language = CultureInfo.GetCultureInfo(lang).NativeName; } catch { language = $"{lang:X4}"; }
+        if (language.Length > 0) language = char.ToUpper(language[0]) + language[1..];
+        return $"{language} – {LayoutName(klid)}";
+    }
+
+    private static string LayoutName(string klid)
+    {
+        try
+        {
+            using var k = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Control\Keyboard Layouts\{klid}");
+            if (k?.GetValue("Layout Display Name") is string res && res.StartsWith('@'))
+            {
+                var sb = new StringBuilder(256);
+                if (SHLoadIndirectString(res, sb, sb.Capacity, IntPtr.Zero) == 0) return sb.ToString();
+            }
+            if (k?.GetValue("Layout Text") is string text) return text;
+        }
+        catch { }
+        return klid;
+    }
+
+    // ------------------------------------------------------------------ funções puras (testadas)
+
+    /// <summary>
+    /// true para o caminho de um aparelho Apple: Bluetooth (VID 004C, fonte Bluetooth SIG,
+    /// "VID&amp;0001004c") ou cabo (VID 05AC, "VID_05AC" ou "VID&amp;000205ac").
+    /// </summary>
+    public static bool IsAppleDevicePath(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        string p = path.ToUpperInvariant();
+        return p.Contains("VID&0001004C") || p.Contains("VID_05AC") || p.Contains("VID&000205AC")
+            || p.Contains("VID_004C&"); // alguns caminhos BLE usam a forma curta
+    }
+
+    /// <summary>Lê "LLLL:KKKKKKKK".</summary>
+    public static bool TryParseTip(string? tip, out ushort lang, out string klid)
+    {
+        lang = 0;
+        klid = "";
+        if (string.IsNullOrWhiteSpace(tip)) return false;
+        var parts = tip.Split(':');
+        if (parts.Length != 2 || parts[0].Length != 4 || parts[1].Length != 8) return false;
+        if (!ushort.TryParse(parts[0], NumberStyles.HexNumber, null, out lang)) return false;
+        if (!uint.TryParse(parts[1], NumberStyles.HexNumber, null, out _)) return false;
+        klid = parts[1].ToUpperInvariant();
+        return true;
+    }
+
+    /// <summary>
+    /// HKL que o Windows usa para idioma + KLID. Layouts variantes (com "Layout Id" no
+    /// registro, como o EUA-Internacional = 0001) viram 0xF00n_LLLL; os demais usam a
+    /// parte baixa do KLID: 0xKKKK_LLLL.
+    /// </summary>
+    public static IntPtr ComputeHkl(ushort lang, string klid, int? layoutId)
+    {
+        uint k = uint.Parse(klid, NumberStyles.HexNumber);
+        uint device = layoutId is int id ? 0xF000u | (uint)(id & 0x0FFF) : (k & 0xFFFF);
+        return new IntPtr((long)((device << 16) | lang));
+    }
+
+    private static int? ReadLayoutId(string klid)
+    {
+        try
+        {
+            using var k = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Control\Keyboard Layouts\{klid}");
+            if (k?.GetValue("Layout Id") is string id && int.TryParse(id, NumberStyles.HexNumber, null, out int v))
+                return v;
+        }
+        catch { }
+        return null;
+    }
+
+    private static string? GetDeviceName(IntPtr hDevice)
+    {
+        uint size = 0;
+        GetRawInputDeviceInfo(hDevice, RIDI_DEVICENAME, null, ref size);
+        if (size == 0) return null;
+        var sb = new StringBuilder((int)size + 1);
+        return GetRawInputDeviceInfo(hDevice, RIDI_DEVICENAME, sb, ref size) > 0 ? sb.ToString() : null;
+    }
+
+    // ------------------------------------------------------------------ Win32
+
+    private const uint WM_QUIT = 0x0012, WM_INPUT = 0x00FF, WM_INPUT_DEVICE_CHANGE = 0x00FE;
+    private const uint WM_INPUTLANGCHANGEREQUEST = 0x0050;
+    private const uint RIDEV_INPUTSINK = 0x00000100, RIDEV_DEVNOTIFY = 0x00002000;
+    private const uint RID_INPUT = 0x10000003, RIDI_DEVICENAME = 0x20000007;
+    private const uint RIM_TYPEKEYBOARD = 1;
+    private const ushort RI_KEY_BREAK = 1;
+    private const uint SPI_GETDEFAULTINPUTLANG = 0x0059;
+    private static readonly IntPtr HWND_MESSAGE = new(-3);
+
+    private delegate IntPtr WndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WNDCLASSEX
+    {
+        public uint cbSize, style;
+        public IntPtr lpfnWndProc;
+        public int cbClsExtra, cbWndExtra;
+        public IntPtr hInstance, hIcon, hCursor, hbrBackground;
+        public string? lpszMenuName;
+        public string lpszClassName;
+        public IntPtr hIconSm;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MSG
+    {
+        public IntPtr hwnd;
+        public uint message;
+        public IntPtr wParam, lParam;
+        public uint time;
+        public int x, y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RAWINPUTDEVICE
+    {
+        public ushort usUsagePage, usUsage;
+        public uint dwFlags;
+        public IntPtr hwndTarget;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RAWINPUTHEADER
+    {
+        public uint dwType, dwSize;
+        public IntPtr hDevice, wParam;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RAWKEYBOARD
+    {
+        public ushort MakeCode, Flags, Reserved, VKey;
+        public uint Message, ExtraInformation;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GUITHREADINFO
+    {
+        public uint cbSize, flags;
+        public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
+        public RECT rcCaret;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern ushort RegisterClassEx(ref WNDCLASSEX wc);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateWindowEx(uint exStyle, string cls, string name, uint style, int x, int y, int w, int h,
+        IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
+
+    [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern IntPtr DefWindowProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
+    [DllImport("user32.dll")] private static extern bool TranslateMessage(ref MSG msg);
+    [DllImport("user32.dll")] private static extern IntPtr DispatchMessage(ref MSG msg);
+    [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint threadId, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] devices, uint count, uint size);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetRawInputData(IntPtr hRawInput, uint command, IntPtr data, ref uint size, uint headerSize);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint GetRawInputDeviceInfo(IntPtr hDevice, uint command, StringBuilder? data, ref uint size);
+
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll")] private static extern IntPtr GetKeyboardLayout(uint threadId);
+    [DllImport("user32.dll")] private static extern int GetKeyboardLayoutList(int n, IntPtr[]? list);
+    [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint threadId, ref GUITHREADINFO info);
+    [DllImport("user32.dll")] private static extern bool SystemParametersInfo(uint action, uint param, ref IntPtr value, uint winIni);
+
+    [DllImport("input.dll", CharSet = CharSet.Unicode)]
+    private static extern bool InstallLayoutOrTip(string tip, uint flags);
+
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHLoadIndirectString(string source, StringBuilder output, int size, IntPtr reserved);
+}

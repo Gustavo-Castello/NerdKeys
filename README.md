@@ -95,6 +95,10 @@ If fn does not respond right after installing, restart the PC once.
   (*always*, *only without fn*, or *only with fn*).
 - **Built-in actions**: lock, sleep, brightness, task view, search, notifications, emoji, screenshot,
   volume, media, keyboard shortcuts, launch an app, run a command, send a key.
+- **Mac-style accents, automatically**: while you type on the Magic Keyboard, Windows switches to your language
+  with the **US-International** layout (added to Windows if it's missing), so accents work like on a Mac. Type on
+  another keyboard and it goes back to the layout you had. Pick another layout, or turn it off, under
+  **Keyboard layout**.
 - **Battery in the tray**: percentage over Bluetooth, with a bolt while the cable is charging.
 - **Charge-only cable**: keeps fn working while the keyboard is charging over USB (toggle in the app or the tray).
 - **Built-in updates**: checks GitHub Releases once a day, verifies the SHA-256 of the download, and
@@ -174,6 +178,8 @@ Key files:
 
 - The fn fix works over **Bluetooth**. With the charge-only mode turned off, the keyboard uses the USB cable
   and fn is not available there (typing and ⌘ shortcuts still work).
+- The automatic layout switch asks the app in front to change layouts, so the very first key after switching
+  keyboards may still use the old layout. Apps running as administrator don't accept the request from NerdKeys.
 - Tested on one keyboard model (`0x0321`). Other Apple keyboards may need the patch offsets adjusted.
 - After re-pairing, or after a Windows update that rebuilds Bluetooth pairings, use
   **Fix fn on Apple keyboard** in the tray menu once (one administrator prompt).
