@@ -236,6 +236,26 @@ public class KeyboardHook : IDisposable
                     return (IntPtr)1;
                 }
 
+                // Layout do Mac em uso: ⌥ (Option) da esquerda digita como o da direita
+                // (AltGr), como no Mac. Só para teclas que digitam; Alt+Tab, Alt+F4,
+                // Alt+setas e Alt+Espaço continuam iguais.
+                if (OptionTypesSymbols != null && IsTypingKey(vkCode))
+                {
+                    if (isDown && !_optionKeys.Contains(vkCode) && NativeMethods.IsKeyDown(VkLMenu)
+                        && !NativeMethods.IsKeyDown(VkRMenu) && !NativeMethods.IsKeyDown(VkControl)
+                        && !NativeMethods.IsKeyDown(NativeMethods.VK_LWIN) && !NativeMethods.IsKeyDown(NativeMethods.VK_RWIN)
+                        && SafeInvoke(OptionTypesSymbols))
+                    {
+                        _optionKeys.Add(vkCode);
+                    }
+                    if (_optionKeys.Contains(vkCode))
+                    {
+                        if (isDown) InjectOptionChar(hookStruct.scanCode, (hookStruct.flags & NativeMethods.LLKHF_EXTENDED) != 0);
+                        else _optionKeys.Remove(vkCode);
+                        return (IntPtr)1;
+                    }
+                }
+
                 // Atalhos estilo Mac. Trata down e up, inclusive para a tecla ⌘
                 // (Windows). Quando os dois modos estão desligados, não interfere.
                 if (AnyMacMode && HandleAppleShortcut(vkCode, isDown))
@@ -312,6 +332,50 @@ public class KeyboardHook : IDisposable
 
         _cmdHandledKeys.Remove(vk); // keyup: o atalho já foi injetado inteiro
         return true;
+    }
+
+    /// <summary>
+    /// Quando definido e devolvendo true (layout do Mac em uso no app da frente), o ⌥
+    /// esquerdo passa a digitar os símbolos do Option, como o ⌥ direito (AltGr).
+    /// </summary>
+    public Func<bool>? OptionTypesSymbols { get; set; }
+
+    private const int VkLMenu = 0xA4, VkRMenu = 0xA5;
+    private readonly HashSet<int> _optionKeys = new();
+
+    private static bool SafeInvoke(Func<bool> f)
+    {
+        try { return f(); } catch { return false; }
+    }
+
+    /// <summary>Teclas que digitam caracteres: números, letras e pontuação.</summary>
+    public static bool IsTypingKey(int vk) =>
+        vk is >= 0x30 and <= 0x39 or >= 0x41 and <= 0x5A or >= 0xBA and <= 0xC0 or >= 0xDB and <= 0xDF or 0xE2;
+
+    /// <summary>
+    /// ⌥ esquerdo + tecla: com o Alt já apertado, Ctrl + a tecla vira Ctrl+Alt+tecla =
+    /// AltGr. O Ctrl no meio também impede o Alt de abrir o menu do app ao soltar.
+    /// </summary>
+    private static void InjectOptionChar(int scan, bool extended)
+    {
+        uint ext = extended ? (uint)NativeMethods.KEYEVENTF_EXTENDEDKEY : 0u;
+        var inputs = new[]
+        {
+            NativeMethods.CreateKeyInput((ushort)VkControl, keyUp: false),
+            ScanInput(scan, ext),
+            ScanInput(scan, ext | NativeMethods.KEYEVENTF_KEYUP),
+            NativeMethods.CreateKeyInput((ushort)VkControl, keyUp: true),
+        };
+        NativeMethods.SendInput((uint)inputs.Length, inputs,
+            System.Runtime.InteropServices.Marshal.SizeOf(typeof(NativeMethods.INPUT)));
+    }
+
+    private static NativeMethods.INPUT ScanInput(int scan, uint flags)
+    {
+        var input = NativeMethods.CreateKeyInput(0, keyUp: false);
+        input.u.ki.wScan = (ushort)scan;
+        input.u.ki.dwFlags = flags | 0x0008; // KEYEVENTF_SCANCODE
+        return input;
     }
 
     private static bool IsAltWordKey(int vk) =>

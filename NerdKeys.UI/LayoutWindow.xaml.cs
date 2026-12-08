@@ -32,7 +32,7 @@ public partial class LayoutWindow : Window
         Theme.Attach(this);
         _current = string.IsNullOrWhiteSpace(current) ? KeyboardLayoutSwitcher.Auto : current;
 
-        foreach (var e in LayoutCatalog.Entries)
+        foreach (var e in LayoutCatalog.Available())
         {
             var check = new TextBlock
             {

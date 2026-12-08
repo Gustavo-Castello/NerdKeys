@@ -96,6 +96,7 @@ public partial class App : System.Windows.Application
         {
             AppleEditingShortcuts = _options.AppleEditingShortcuts,
             AppleFullMode = _options.AppleFullMode,
+            OptionTypesSymbols = KeyboardLayoutSwitcher.IsMacLayoutInForeground,
         };
 
         // ---------- Inicia o hook de teclado ----------

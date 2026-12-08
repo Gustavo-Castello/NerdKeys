@@ -258,7 +258,7 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     public static string AutoTip()
     {
         ushort lang = DefaultInputLanguage();
-        return $"{lang:X4}:{UsInternationalKlid}";
+        return $"{lang:X4}:{LayoutCatalog.AutoKlid(lang)}";
     }
 
     /// <summary>Idioma do layout de entrada padrão do Windows (LANGID).</summary>
@@ -508,6 +508,26 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         }
         catch { }
         return klid;
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<long, bool> MacHkl = new();
+
+    /// <summary>
+    /// true quando o app da frente está com um layout do Mac do NerdKeys (usado pelo hook
+    /// para o ⌥ esquerdo digitar os símbolos). Rápido: o resultado por HKL fica em cache.
+    /// </summary>
+    public static bool IsMacLayoutInForeground()
+    {
+        IntPtr fg = GetForegroundWindow();
+        if (fg == IntPtr.Zero) return false;
+        IntPtr hkl = GetKeyboardLayout(GetWindowThreadProcessId(fg, out _));
+        long key = hkl.ToInt64() & 0xFFFFFFFFL;
+        if ((key >> 28) != 0xF) return false; // layouts do Mac sempre têm Layout Id (F0xx)
+        return MacHkl.GetOrAdd(key, _ =>
+        {
+            var tip = TipFromHkl(hkl);
+            return tip != null && TryParseTip(tip, out _, out var klid) && LayoutCatalog.IsMacKlid(klid);
+        });
     }
 
     // ------------------------------------------------------------------ prévia

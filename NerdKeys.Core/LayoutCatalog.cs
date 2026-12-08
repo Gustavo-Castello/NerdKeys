@@ -16,10 +16,60 @@ public static class LayoutCatalog
     public sealed record Entry(string Setting, string Klid, string? DescriptionKey, string Group, string Badge,
         bool Recommended = false);
 
+    // Layouts "estilo Mac" do próprio NerdKeys (DLLs em layouts\, instaladas pelo Setup).
+    public const string MacAbcKlid = "A0000409";        // ABC - Mac
+    public const string MacBrazilKlid = "A0000416";     // Português (Brasil) - Mac (acentos ' ` ~ ^ ")
+    public const string MacIntlKlid = "A0010409";       // EUA Internacional - Mac (mesma tabela)
+
+    /// <summary>true para os KLIDs dos layouts Mac do NerdKeys.</summary>
+    public static bool IsMacKlid(string? klid) =>
+        klid != null && (klid.Equals(MacAbcKlid, System.StringComparison.OrdinalIgnoreCase)
+            || klid.Equals(MacBrazilKlid, System.StringComparison.OrdinalIgnoreCase)
+            || klid.Equals(MacIntlKlid, System.StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Se o layout está registrado no Windows (os do Mac só existem depois do Setup).</summary>
+    public static bool IsInstalled(string klid)
+    {
+        if (klid.Length == 0) return true;
+        try
+        {
+            using var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                $@"SYSTEM\CurrentControlSet\Control\Keyboard Layouts\{klid}");
+            return k != null;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>
+    /// Layout do "Automático": o Mac internacional (acentos + símbolos do Option) quando
+    /// instalado, no português do Brasil o "Português (Brasil) - Mac"; senão EUA-Internacional.
+    /// </summary>
+    public static string AutoKlid(ushort language)
+    {
+        string mac = language == 0x0416 ? MacBrazilKlid : MacIntlKlid;
+        return IsInstalled(mac) ? mac : KeyboardLayoutSwitcher.UsInternationalKlid;
+    }
+
+    /// <summary>Opções da tela (os layouts do Mac só aparecem se estiverem instalados).</summary>
+    public static IReadOnlyList<Entry> Available()
+    {
+        var list = new List<Entry>();
+        foreach (var e in Entries)
+        {
+            if (e.Setting == KeyboardLayoutSwitcher.Auto)
+                list.Add(e with { Klid = AutoKlid(KeyboardLayoutSwitcher.DefaultInputLanguage()) });
+            else if (IsInstalled(e.Klid)) list.Add(e);
+        }
+        return list;
+    }
+
     public static IReadOnlyList<Entry> Entries { get; } = new List<Entry>
     {
-        // Automático = idioma do Windows + EUA-Internacional (acentos como no Mac).
+        // Automático = idioma do Windows + layout internacional do Mac (ou EUA-Internacional).
         new(KeyboardLayoutSwitcher.Auto, KeyboardLayoutSwitcher.UsInternationalKlid, "layoutwin.desc.auto", "layoutwin.group.recommended", "A", Recommended: true),
+        new(MacBrazilKlid, MacBrazilKlid, "layoutwin.desc.macIntl", "layoutwin.group.mac", "BR"),
+        new(MacIntlKlid, MacIntlKlid, "layoutwin.desc.macIntl", "layoutwin.group.mac", "US"),
+        new(MacAbcKlid, MacAbcKlid, "layoutwin.desc.macAbc", "layoutwin.group.mac", "ABC"),
         new("00000409", "00000409", "layoutwin.desc.us", "layoutwin.group.english", "US"),
         new("00010409", "00010409", "layoutwin.desc.dvorak", "layoutwin.group.english", "DV"),
         new("00000809", "00000809", "layoutwin.desc.uk", "layoutwin.group.english", "UK"),
@@ -47,7 +97,8 @@ public static class LayoutCatalog
     public static string KlidOf(string setting)
     {
         if (setting == KeyboardLayoutSwitcher.Off) return "";
-        if (setting == KeyboardLayoutSwitcher.Auto || string.IsNullOrWhiteSpace(setting)) return KeyboardLayoutSwitcher.UsInternationalKlid;
+        if (setting == KeyboardLayoutSwitcher.Auto || string.IsNullOrWhiteSpace(setting))
+            return AutoKlid(KeyboardLayoutSwitcher.DefaultInputLanguage());
         return KeyboardLayoutSwitcher.TryParseTip(setting, out _, out var klid) ? klid : KeyboardLayoutSwitcher.UsInternationalKlid;
     }
 

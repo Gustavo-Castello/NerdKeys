@@ -68,6 +68,9 @@ $script:Strings = @{
         's.shortcut'     = 'Creating the Start menu shortcut...'
         'ok.shortcut'    = 'Start menu shortcut created'
         'warn.shortcut'  = 'Could not create the shortcut: {0}'
+        's.layouts'      = 'Installing the Mac keyboard layouts...'
+        'ok.layouts'     = 'Mac keyboard layouts installed'
+        'warn.layouts'   = 'Could not install the Mac keyboard layouts: {0}'
         'warn.legacy'    = 'Could not fully remove the old MacKeyMapper install: {0}'
         's.launch'       = 'Opening NerdKeys...'
         'ok.launch'      = 'App started'
@@ -108,6 +111,9 @@ $script:Strings = @{
         's.shortcut'     = 'Criando o atalho no Menu Iniciar...'
         'ok.shortcut'    = 'Atalho criado no Menu Iniciar'
         'warn.shortcut'  = 'Não consegui criar o atalho: {0}'
+        's.layouts'      = 'Instalando os layouts de teclado do Mac...'
+        'ok.layouts'     = 'Layouts de teclado do Mac instalados'
+        'warn.layouts'   = 'Não consegui instalar os layouts de teclado do Mac: {0}'
         'warn.legacy'    = 'Não consegui remover toda a instalação antiga do MacKeyMapper: {0}'
         's.launch'       = 'Abrindo o NerdKeys...'
         'ok.launch'      = 'App iniciado'
@@ -148,6 +154,9 @@ $script:Strings = @{
         's.shortcut'     = 'Creando el acceso directo en el menú Inicio...'
         'ok.shortcut'    = 'Acceso directo creado en el menú Inicio'
         'warn.shortcut'  = 'No pude crear el acceso directo: {0}'
+        's.layouts'      = 'Instalando las distribuciones de teclado del Mac...'
+        'ok.layouts'     = 'Distribuciones de teclado del Mac instaladas'
+        'warn.layouts'   = 'No pude instalar las distribuciones de teclado del Mac: {0}'
         'warn.legacy'    = 'No pude quitar del todo la instalación antigua de MacKeyMapper: {0}'
         's.launch'       = 'Abriendo NerdKeys...'
         'ok.launch'      = 'App iniciada'
@@ -372,6 +381,17 @@ try {
     $kb = [int]((Get-ChildItem $installDir -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
     New-ItemProperty $arp -Name EstimatedSize -Value $kb -PropertyType DWord -Force | Out-Null
 } catch { Warn (L 'warn.arp' @($_)) }
+
+# --- 3b. Layouts de teclado do Mac (DLLs em System32/SysWOW64 + registro) --
+$layoutsSrc = Join-Path $repo 'layouts'
+if (Test-Path (Join-Path $layoutsSrc 'x64')) {
+    Step (L 's.layouts')
+    try {
+        Copy-Item (Join-Path $repo 'installer\install-layouts.ps1') $toolsDir -Force
+        & (Join-Path $repo 'installer\install-layouts.ps1') -Source $layoutsSrc
+        Ok (L 'ok.layouts')
+    } catch { Warn (L 'warn.layouts' @($_)) }
+}
 
 # --- 4. Remove restos do driver antigo (best-effort) ---------------------
 Step (L 's.old')

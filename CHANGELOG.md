@@ -4,6 +4,17 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.4.0] - 2026-12-08
+
+### Added
+- **Mac keyboard layouts.** NerdKeys now installs its own Mac-style layouts: **Português (Brasil) – Mac** and
+  **US International – Mac** (accent keys ' ` ~ ^ " like on a Mac, ' + c = ç) and **ABC – Mac** (accents with Option).
+  All of them have the Mac's Option (⌥) symbols: ⌥2 = ™, ⌥8 = •, ⌥- = –, ⌥g = ©, ⌥; = …, ⌥[ = “ and the rest.
+  They show up in **Keyboard layout** under **Mac layouts**, and **Automatic** now uses the Mac international layout
+  in your Windows language.
+- **Left Option (⌥) types symbols too**, like on a Mac, while a Mac layout is in use (Alt+Tab, Alt+F4 and Alt+arrows
+  keep working). The right Option already did.
+
 ## [3.3.0] - 2026-12-08
 
 ### Added

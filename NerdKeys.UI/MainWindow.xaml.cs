@@ -478,7 +478,7 @@ public partial class MainWindow : Window
         {
             text = current switch
             {
-                KeyboardLayoutSwitcher.Auto => Loc.T("layout.auto", KeyboardLayoutSwitcher.LayoutName(KeyboardLayoutSwitcher.UsInternationalKlid)),
+                KeyboardLayoutSwitcher.Auto => Loc.T("layout.auto", KeyboardLayoutSwitcher.LayoutName(LayoutCatalog.KlidOf(KeyboardLayoutSwitcher.Auto))),
                 KeyboardLayoutSwitcher.Off => Loc.T("layout.off"),
                 _ => KeyboardLayoutSwitcher.LayoutName(LayoutCatalog.KlidOf(current)),
             };

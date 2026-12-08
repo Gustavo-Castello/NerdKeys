@@ -23,6 +23,10 @@ Get-Process 'NerdKeys', 'MacKeyMapper.UI' -ErrorAction SilentlyContinue | Stop-P
 $cable = Join-Path $installDir 'tools\cable-charge-only.ps1'
 if (-not (Test-Path $cable)) { $cable = Join-Path $PSScriptRoot 'cable-charge-only.ps1' }
 if (Test-Path $cable) { & $cable -Disable -Quiet }
+# Layouts de teclado do Mac (DLLs e registro).
+$layoutsScript = Join-Path $installDir 'tools\install-layouts.ps1'
+if (-not (Test-Path $layoutsScript)) { $layoutsScript = Join-Path $PSScriptRoot 'install-layouts.ps1' }
+if (Test-Path $layoutsScript) { try { & $layoutsScript -Uninstall } catch { } }
 # Remove o NerdKeys e qualquer resto do nome antigo (MacKeyMapper, ate a 2.3.1):
 # tarefa agendada, atalho, entrada em "Aplicativos instalados" e "Iniciar com o Windows".
 foreach ($n in 'NerdKeys', 'MacKeyMapper') {
