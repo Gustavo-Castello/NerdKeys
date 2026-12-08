@@ -174,34 +174,53 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
 
         if (_lastWasApple == apple) return;
         _lastWasApple = apple;
-        OnKeyboardChanged(apple, kb.MakeCode, (kb.Flags & RI_KEY_E0) != 0);
+        // Win+Espaço / Alt+Shift (troca manual) ou atalho com Win/Alt: conta como troca
+        // de teclado, mas não mexe no layout, para não brigar com a escolha manual.
+        bool shortcut = kb.VKey is VK_LWIN or VK_RWIN or VK_MENU or 0xA4 or 0xA5
+            || KeyDown(VK_LWIN) || KeyDown(VK_RWIN) || KeyDown(VK_MENU);
+        OnKeyboardChanged(apple, kb.MakeCode, (kb.Flags & RI_KEY_E0) != 0, shortcut);
     }
 
     // ------------------------------------------------------------------ troca
 
-    private void OnKeyboardChanged(bool apple, ushort scan, bool e0)
+    private void OnKeyboardChanged(bool apple, ushort scan, bool e0, bool shortcut)
     {
         string setting = _setting;
         if (setting == Off) return;
 
         IntPtr target = ForegroundTarget(out IntPtr current);
+        IntPtr appleHkl = ResolveAppleLayout(setting);
+        if (appleHkl == IntPtr.Zero) return;
 
-        if (apple)
-        {
-            IntPtr appleHkl = ResolveAppleLayout(setting);
-            if (appleHkl == IntPtr.Zero) return;
-            if (current != IntPtr.Zero && !SameHkl(current, appleHkl)) _otherHkl = current;
-            if (!SameHkl(current, appleHkl) && RequestLayout(target, appleHkl))
-                RetypeFirstKey(current, appleHkl, scan, e0);
-        }
-        else
-        {
-            // Só volta quando o layout ainda é o que o NerdKeys pôs (se a pessoa
-            // trocou na mão, respeita a escolha dela).
-            if (_otherHkl != IntPtr.Zero && _appleHkl != IntPtr.Zero && SameHkl(current, _appleHkl)
-                && RequestLayout(target, _otherHkl))
-                RetypeFirstKey(current, _otherHkl, scan, e0);
-        }
+        // Saindo do outro teclado: guarda o layout dele (o que estava em uso, se não
+        // for o do Magic Keyboard). Assim uma troca manual no outro teclado vale da
+        // próxima vez também.
+        if (apple && current != IntPtr.Zero && !SameHkl(current, appleHkl)) _otherHkl = current;
+
+        if (shortcut) return;
+
+        // Sempre aplica o layout do teclado em uso, mesmo depois de uma troca manual
+        // (Win+Espaço): a escolha manual vale até a próxima troca de teclado.
+        IntPtr wanted = apple ? appleHkl : OtherLayout(appleHkl);
+        if (wanted == IntPtr.Zero || SameHkl(current, wanted)) return;
+        if (RequestLayout(target, wanted)) RetypeFirstKey(current, wanted, scan, e0);
+    }
+
+    /// <summary>
+    /// Layout do outro teclado: o último usado nele; se ainda não houver, o layout
+    /// padrão do Windows; e, se esse for o do Magic Keyboard, o primeiro da lista
+    /// que não seja.
+    /// </summary>
+    private IntPtr OtherLayout(IntPtr appleHkl)
+    {
+        if (_otherHkl != IntPtr.Zero && FindLoaded(_otherHkl) != IntPtr.Zero) return _otherHkl;
+        IntPtr def = IntPtr.Zero;
+        if (SystemParametersInfo(SPI_GETDEFAULTINPUTLANG, 0, ref def, 0) && def != IntPtr.Zero
+            && !SameHkl(def, appleHkl) && FindLoaded(def) is var loaded && loaded != IntPtr.Zero)
+            return _otherHkl = loaded;
+        foreach (var h in LoadedLayouts())
+            if (!SameHkl(h, appleHkl)) return _otherHkl = h;
+        return IntPtr.Zero;
     }
 
     /// <summary>Resolve (e instala, se faltar) o layout a usar no Magic Keyboard.</summary>

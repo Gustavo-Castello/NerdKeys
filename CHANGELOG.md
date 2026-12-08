@@ -11,8 +11,9 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
   to your language with the **US-International** layout (for example, Portuguese (Brazil) – US-International), so
   accents work the Mac way (' + e = é, ~ + a = ã, " + u = ü). Type on another keyboard and Windows goes back to the
   layout you had. If the layout is not in Windows yet, NerdKeys adds it on its own. It is on by default; under
-  **Keyboard layout** you can pick another layout or choose **Don't switch**. If you change the layout by hand,
-  NerdKeys keeps your choice until you switch keyboards again.
+  **Keyboard layout** you can pick another layout or choose **Don't switch**. Changing the layout by hand
+  (Win+Space) still works: your choice holds until you switch keyboards, and then the automatic switch takes over
+  again. A layout you pick by hand on the other keyboard is remembered for it.
   Windows only says which keyboard a key came from after that key reaches the app, so the first key after switching
   keyboards is typed in the old layout. When it came out differently, NerdKeys erases it and types it again in the
   new layout, so even the first key comes out right (including a pending accent, like ' or ~).
