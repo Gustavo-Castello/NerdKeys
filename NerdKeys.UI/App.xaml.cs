@@ -384,21 +384,31 @@ public partial class App : System.Windows.Application
         {
             _tray.ShowBalloonTip(3000, "NerdKeys", Loc.T("msg.autopatch.detected"), ToolTipIcon.Info);
 
-            if (!RunAutoPatchTask())
+            // Sem a tarefa agendada (instalação antiga ou que falhou nesse passo), roda o
+            // script com o pedido de admin do Windows em vez de só avisar: antes o fn ficava
+            // sem ajuste depois de parear de novo e o fn+Delete parava de funcionar.
+            bool viaTask = RunAutoPatchTask();
+            if (!viaTask)
             {
-                _tray.ShowBalloonTip(6000, "NerdKeys",
-                    Loc.T("msg.autopatch.manual"),
-                    ToolTipIcon.Warning);
-                return;
+                CrashLog.Info("autopatch", "Tarefa agendada indisponível: rodando o script com elevação.");
+                if (!RunPatchScriptElevated())
+                {
+                    _tray.ShowBalloonTip(6000, "NerdKeys",
+                        Loc.T("msg.autopatch.manual"),
+                        ToolTipIcon.Warning);
+                    return;
+                }
             }
 
-            if (await WaitPatchAppliedAsync())
+            if (await WaitPatchAppliedAsync(viaTask ? 20 : 90))
             {
                 try { _remapper.Reload(_options.Maps); } catch { /* segue */ }
+                CrashLog.Info("autopatch", "Ajuste do fn reaplicado.");
                 _tray.ShowBalloonTip(4000, "NerdKeys", Loc.T("msg.autopatch.ok"), ToolTipIcon.Info);
             }
             else
             {
+                CrashLog.Info("autopatch", "Ajuste do fn não confirmado a tempo.");
                 _tray.ShowBalloonTip(6000, "NerdKeys",
                     Loc.T("msg.autopatch.fail"),
                     ToolTipIcon.Warning);
@@ -432,12 +442,12 @@ public partial class App : System.Windows.Application
     }
 
     /// <summary>Espera o patch surtir efeito (a aplicação reinicia o teclado).</summary>
-    private static async Task<bool> WaitPatchAppliedAsync()
+    private static async Task<bool> WaitPatchAppliedAsync(int seconds = 20)
     {
-        for (int i = 0; i < 20; i++)
+        for (int i = 0; i < seconds; i++)
         {
             await Task.Delay(1000);
-            if (FnDescriptorPatch.IsApplied(force: true)) return true;
+            if (FnDescriptorPatch.IsFullyApplied()) return true;
         }
         return false;
     }
@@ -589,8 +599,14 @@ public partial class App : System.Windows.Application
             _pairWindow = new PairWindow();
             _pairWindow.Paired += () =>
             {
-                // O teclado recém-pareado chega sem o ajuste do fn: o vigia aplica sozinho.
+                // O teclado recém-pareado chega sem o ajuste do fn (o Windows recria o cache
+                // do Bluetooth). Aplica logo, sem esperar a próxima volta do vigia.
                 _appleWatcher?.Rearm();
+                Dispatcher.BeginInvoke(new Action(async () =>
+                {
+                    await Task.Delay(3000);   // o Windows termina de gravar o cache do teclado
+                    if (FnDescriptorPatch.HasUnpatchedKeyboard()) await TryAutoPatchAsync();
+                }));
             };
             _pairWindow.Closed += (_, _) => _pairWindow = null;
         }

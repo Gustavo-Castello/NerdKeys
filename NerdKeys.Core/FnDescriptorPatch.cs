@@ -60,6 +60,25 @@ public static class FnDescriptorPatch
     /// </summary>
     public static bool HasUnpatchedKeyboard() => AnyKeyboard(OrigFn);
 
+    /// <summary>
+    /// True quando há teclado com o patch e NENHUM sem ele. <see cref="IsApplied"/> sozinho
+    /// não basta para confirmar uma reaplicação: com um teclado antigo já ajustado no
+    /// registro, ele dá true mesmo com o teclado recém-pareado ainda sem ajuste.
+    /// </summary>
+    public static bool IsFullyApplied() => IsApplied(force: true) && !HasUnpatchedKeyboard();
+
+    /// <summary>Mesma regra de <see cref="IsFullyApplied"/> sobre descritores dados (para testes).</summary>
+    public static bool IsFullyPatched(System.Collections.Generic.IEnumerable<byte[]> descriptors)
+    {
+        bool any = false;
+        foreach (var d in descriptors)
+        {
+            if (Contains(d, OrigFn)) return false;
+            if (Contains(d, PatchedFn)) any = true;
+        }
+        return any;
+    }
+
     /// <summary>Varre os teclados Apple pareados procurando a assinatura <paramref name="signature"/>.</summary>
     private static bool AnyKeyboard(byte[] signature)
     {
