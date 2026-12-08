@@ -13,8 +13,9 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
   layout you had. If the layout is not in Windows yet, NerdKeys adds it on its own. It is on by default; in
   the main window, **Keyboard layout** opens a screen with the layouts for the Magic Keyboard (Automatic, U.S.,
   British, Portuguese ABNT/ABNT2, Portugal, Spanish, Latin American, French, German, Italian, or **Don't switch**),
-  each with a drawing of the keyboard showing what every key types, with Shift and with the right Option (⌥) key,
-  and the accent keys highlighted. Changing the layout by hand
+  grouped by language with a search box, and a drawing of the white Magic Keyboard (aluminium body, function row,
+  arrow keys) showing what every key types, with Shift and with the right Option (⌥) key, and the accent keys
+  highlighted. Double-click a layout or press Enter to use it. Changing the layout by hand
   (Win+Space) still works: your choice holds until you switch keyboards, and then the automatic switch takes over
   again. A layout you pick by hand on the other keyboard is remembered for it.
   Windows only says which keyboard a key came from after that key reaches the app, so the first key after switching

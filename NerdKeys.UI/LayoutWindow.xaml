@@ -21,7 +21,7 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="320"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
@@ -33,16 +33,76 @@
             <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{local:Loc layoutwin.intro}" TextWrapping="Wrap" MaxWidth="900"
                        HorizontalAlignment="Left" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,14"/>
 
-            <ListBox x:Name="LayoutList" Grid.Row="2" Height="390" Margin="0,0,16,0"
-                     SelectionChanged="LayoutList_SelectionChanged"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+            <!-- Lista: busca no topo, seções por idioma, item escolhido com barra e ✓. -->
+            <Border Grid.Row="2" Margin="0,0,20,0" CornerRadius="12" BorderThickness="1"
+                    BorderBrush="{DynamicResource CardBorder}" Background="{DynamicResource PanelBg}" Padding="8">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBox x:Name="SearchBox" Padding="28,6,8,6" TextChanged="Search_TextChanged"/>
+                        <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12"
+                                   Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" Margin="10,0,0,0"
+                                   IsHitTestVisible="False"/>
+                        <TextBlock x:Name="SearchHint" Text="{local:Loc layoutwin.search}" Foreground="{DynamicResource TextSecondary}"
+                                   VerticalAlignment="Center" Margin="30,0,0,0" IsHitTestVisible="False"/>
+                    </Grid>
+                    <TextBlock x:Name="NoResults" DockPanel.Dock="Top" Text="{local:Loc layoutwin.noResults}" Visibility="Collapsed"
+                               Foreground="{DynamicResource TextSecondary}" Margin="8,8,0,0"/>
+                    <ListBox x:Name="LayoutList" Height="410" BorderThickness="0" Background="Transparent"
+                             SelectionChanged="LayoutList_SelectionChanged"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Margin" Value="0,1"/>
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Bd" CornerRadius="8" Background="Transparent" Padding="0">
+                                                <Grid>
+                                                    <Border x:Name="Bar" Width="3" CornerRadius="2" Margin="0,8"
+                                                            HorizontalAlignment="Left" Background="{DynamicResource Accent}" Visibility="Collapsed"/>
+                                                    <ContentPresenter Margin="12,8,10,8"/>
+                                                </Grid>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleHover}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoft}"/>
+                                                    <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
+                                                </Trigger>
+                                                <Trigger Property="IsEnabled" Value="False">
+                                                    <Setter Property="Cursor" Value="Arrow"/>
+                                                    <Setter TargetName="Bd" Property="Background" Value="Transparent"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                </DockPanel>
+            </Border>
 
             <StackPanel Grid.Row="2" Grid.Column="1">
                 <TextBlock x:Name="PreviewTitle" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,2"/>
                 <TextBlock x:Name="PreviewSub" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="600"
                            HorizontalAlignment="Left" Margin="0,0,0,12"/>
-                <Border Background="{DynamicResource Subtle}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1"
-                        CornerRadius="12" Padding="12">
+                <!-- Desenho do Magic Keyboard: corpo de alumínio e teclas brancas (sempre claro, como o de verdade). -->
+                <Border CornerRadius="18" Padding="14,12,14,14" HorizontalAlignment="Left"
+                        BorderThickness="1" BorderBrush="#C9CACE">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#F2F3F5" Offset="0"/>
+                            <GradientStop Color="#E3E4E7" Offset="0.55"/>
+                            <GradientStop Color="#D3D4D8" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="18" ShadowDepth="5" Direction="270" Opacity="0.28"/>
+                    </Border.Effect>
                     <StackPanel x:Name="KeyboardPanel"/>
                 </Border>
                 <TextBlock Text="{local:Loc layoutwin.legend}" Foreground="{DynamicResource TextSecondary}" FontSize="12"

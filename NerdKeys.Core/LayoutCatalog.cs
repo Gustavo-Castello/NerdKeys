@@ -11,24 +11,27 @@ namespace NerdKeys.Core;
 public static class LayoutCatalog
 {
     /// <summary>Uma opção da tela. <see cref="Klid"/> vazio = "Não trocar".</summary>
-    public sealed record Entry(string Setting, string Klid, string? DescriptionKey, bool Recommended = false);
+    /// <param name="Group">Seção da lista (chave de tradução).</param>
+    /// <param name="Badge">Sigla curta mostrada no selo (país/região).</param>
+    public sealed record Entry(string Setting, string Klid, string? DescriptionKey, string Group, string Badge,
+        bool Recommended = false);
 
     public static IReadOnlyList<Entry> Entries { get; } = new List<Entry>
     {
         // Automático = idioma do Windows + EUA-Internacional (acentos como no Mac).
-        new(KeyboardLayoutSwitcher.Auto, KeyboardLayoutSwitcher.UsInternationalKlid, "layoutwin.desc.auto", Recommended: true),
-        new("00000409", "00000409", "layoutwin.desc.us"),
-        new("00010409", "00010409", null),          // Dvorak
-        new("00000809", "00000809", "layoutwin.desc.uk"),
-        new("00000416", "00000416", "layoutwin.desc.abnt"),
-        new("00010416", "00010416", "layoutwin.desc.abnt"),
-        new("00000816", "00000816", "layoutwin.desc.iso"),
-        new("0000040A", "0000040A", "layoutwin.desc.iso"),
-        new("0000080A", "0000080A", "layoutwin.desc.iso"),
-        new("0000040C", "0000040C", "layoutwin.desc.iso"),
-        new("00000407", "00000407", "layoutwin.desc.iso"),
-        new("00000410", "00000410", "layoutwin.desc.iso"),
-        new(KeyboardLayoutSwitcher.Off, "", "layoutwin.desc.off"),
+        new(KeyboardLayoutSwitcher.Auto, KeyboardLayoutSwitcher.UsInternationalKlid, "layoutwin.desc.auto", "layoutwin.group.recommended", "A", Recommended: true),
+        new("00000409", "00000409", "layoutwin.desc.us", "layoutwin.group.english", "US"),
+        new("00010409", "00010409", "layoutwin.desc.dvorak", "layoutwin.group.english", "DV"),
+        new("00000809", "00000809", "layoutwin.desc.uk", "layoutwin.group.english", "UK"),
+        new("00000416", "00000416", "layoutwin.desc.abnt", "layoutwin.group.portuguese", "BR"),
+        new("00010416", "00010416", "layoutwin.desc.abnt", "layoutwin.group.portuguese", "BR"),
+        new("00000816", "00000816", "layoutwin.desc.iso", "layoutwin.group.portuguese", "PT"),
+        new("0000040A", "0000040A", "layoutwin.desc.iso", "layoutwin.group.other", "ES"),
+        new("0000080A", "0000080A", "layoutwin.desc.iso", "layoutwin.group.other", "LA"),
+        new("0000040C", "0000040C", "layoutwin.desc.iso", "layoutwin.group.other", "FR"),
+        new("00000407", "00000407", "layoutwin.desc.iso", "layoutwin.group.other", "DE"),
+        new("00000410", "00000410", "layoutwin.desc.iso", "layoutwin.group.other", "IT"),
+        new(KeyboardLayoutSwitcher.Off, "", "layoutwin.desc.off", "layoutwin.group.advanced", ""),
     };
 
     /// <summary>
