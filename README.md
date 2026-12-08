@@ -90,7 +90,7 @@ If fn does not respond right after installing, restart the PC once.
 
 ## Features
 
-- **Tray-first**: runs quietly in the system tray; start with Windows if you like.
+- **Tray-first**: runs quietly in the system tray; starts with Windows by default (turn it off anytime).
 - **Visual mapping editor**: each mapping has a source key, an action, an argument, and a rule for fn
   (*always*, *only without fn*, or *only with fn*).
 - **Built-in actions**: lock, sleep, brightness, task view, search, notifications, emoji, screenshot,
