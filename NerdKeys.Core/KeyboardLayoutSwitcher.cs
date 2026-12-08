@@ -523,7 +523,7 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         IntPtr hkl = GetKeyboardLayout(GetWindowThreadProcessId(fg, out _));
         long key = hkl.ToInt64() & 0xFFFFFFFFL;
         if ((key >> 28) != 0xF) return false; // layouts do Mac sempre têm Layout Id (F0xx)
-        return MacHkl.GetOrAdd(key, _ =>
+        return MacHkl.GetOrAdd(key, k =>
         {
             var tip = TipFromHkl(hkl);
             return tip != null && TryParseTip(tip, out _, out var klid) && LayoutCatalog.IsMacKlid(klid);
