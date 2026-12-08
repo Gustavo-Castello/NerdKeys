@@ -16,6 +16,11 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
   It also opens when NerdKeys starts and no Magic Keyboard is paired over Bluetooth yet, with or without the cable.
   A Mac pairs over the cable itself using an Apple protocol that is not public, so on Windows the cable is the
   trigger and the pairing happens over Bluetooth.
+- **NerdKeys locks its window until the keyboard is connected.** When the Magic Keyboard is not connected, the
+  main window turns gray and nothing can be clicked. It shows what to do: turn Bluetooth on (with a button to the
+  Bluetooth settings), pair the keyboard (the pairing assistant also opens by itself, including when the keyboard is
+  removed from Bluetooth while NerdKeys is running), or just turn the keyboard on. It unlocks as soon as the keyboard
+  connects.
 - If the keyboard was paired before but no longer connects (for example, after using it with a Mac), the assistant
   removes the old pairing and pairs it again.
 

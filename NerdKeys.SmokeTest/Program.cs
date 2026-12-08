@@ -103,6 +103,20 @@ Check("só pareados: nada a parear", BluetoothPairing.PickCandidate(new[] { kbPa
 Check("USB do Magic Keyboard reconhecido", AppleUsbKeyboard.MatchesAppleKeyboard(@"USB\VID_05AC&PID_029C\ABC123"));
 Check("outro aparelho Apple USB ignorado", !AppleUsbKeyboard.MatchesAppleKeyboard(@"USB\VID_05AC&PID_12A8\X"));
 
+// ---------- Tela cinza quando o teclado não está conectado ----------
+Check("teclado presente libera o app", KeyboardLink.Evaluate(true, () => false, () => false) == KeyboardLinkState.Connected);
+Check("sem Bluetooth pede para ligar", KeyboardLink.Evaluate(false, () => false, () => true) == KeyboardLinkState.BluetoothOff);
+Check("sem pareamento pede para parear", KeyboardLink.Evaluate(false, () => true, () => false) == KeyboardLinkState.NotPaired);
+Check("pareado e desligado pede para ligar o teclado", KeyboardLink.Evaluate(false, () => true, () => true) == KeyboardLinkState.Disconnected);
+var langBefore = Loc.Current;
+foreach (var lang in new[] { "pt", "en", "es" })
+{
+    Loc.Apply(lang);
+    Check($"textos da tela cinza existem ({lang})", new[] { "gate.noRadio", "gate.unpaired", "gate.off" }
+        .SelectMany(k => new[] { k + ".title", k + ".text", k + ".btn" }).All(k => Loc.T(k) != k));
+}
+Loc.Apply(langBefore);
+
 // ---------- Default options trazem fn+Delete ----------
 var tmpCfg = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mkm_defcheck_" + Guid.NewGuid().ToString("N") + ".json");
 var defIo = new AppConfig(tmpCfg);

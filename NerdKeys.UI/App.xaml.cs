@@ -42,6 +42,7 @@ public partial class App : System.Windows.Application
     private System.Windows.Threading.DispatcherTimer? _usbTimer;
     private bool _usbWasPlugged;
     private bool _startupPairChecked;
+    private bool _btWasPaired;
     private bool _usbChecking;
     private PairWindow? _pairWindow;
     private bool _hookEnabled = true;
@@ -648,7 +649,14 @@ public partial class App : System.Windows.Application
                     CrashLog.Info("bt-pair", "Teclado Apple no cabo sem pareamento Bluetooth: abrindo o assistente.");
                     ShowPairWindow();
                 }
+                else if (_btWasPaired && !paired)
+                {
+                    // O teclado foi removido do Bluetooth com o app aberto: pareia de novo.
+                    CrashLog.Info("bt-pair", "Teclado Apple removido do Bluetooth: abrindo o assistente.");
+                    ShowPairWindow();
+                }
                 _usbWasPlugged = plugged;
+                _btWasPaired = paired;
             }
             catch (Exception ex) { CrashLog.Write(ex, "usb-watch"); }
             finally { _usbChecking = false; }

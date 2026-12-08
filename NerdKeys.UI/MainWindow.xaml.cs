@@ -109,8 +109,45 @@ public partial class MainWindow : Window
         {
             BatteryStatus s;
             try { s = BatteryReader.Read(); } catch { s = BatteryStatus.None; }
-            try { Dispatcher.BeginInvoke(new Action(() => ApplyBattery(s))); } catch { /* app encerrando */ }
+            var gate = KeyboardLink.Evaluate(s.Present, BluetoothPairing.HasRadio, BluetoothPairing.HasPairedAppleKeyboard);
+            try { Dispatcher.BeginInvoke(new Action(() => { ApplyBattery(s); ApplyGate(gate); })); } catch { /* app encerrando */ }
         });
+    }
+
+    private KeyboardLinkState _gate = KeyboardLinkState.Connected;
+
+    /// <summary>Cobre o app (cinza, nada clicável) enquanto o teclado não está conectado.</summary>
+    private void ApplyGate(KeyboardLinkState state)
+    {
+        _gate = state;
+        if (state == KeyboardLinkState.Connected)
+        {
+            KeyboardGate.Visibility = Visibility.Collapsed;
+            MainContent.IsEnabled = true;
+            return;
+        }
+        string k = state switch
+        {
+            KeyboardLinkState.BluetoothOff => "gate.noRadio",
+            KeyboardLinkState.NotPaired => "gate.unpaired",
+            _ => "gate.off",
+        };
+        GateTitle.Text = Loc.T(k + ".title");
+        GateText.Text = Loc.T(k + ".text");
+        GateButton.Content = Loc.T(k + ".btn");
+        MainContent.IsEnabled = false;
+        KeyboardGate.Visibility = Visibility.Visible;
+    }
+
+    private void GateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_gate == KeyboardLinkState.BluetoothOff)
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:bluetooth") { UseShellExecute = true }); }
+            catch { /* sem Configurações */ }
+            return;
+        }
+        ((App)System.Windows.Application.Current).ShowPairWindow();
     }
 
     private void ApplyBattery(BatteryStatus s)

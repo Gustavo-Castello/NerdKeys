@@ -11,7 +11,8 @@
         FontFamily="Segoe UI Variable Text, Segoe UI"
         Icon="Assets/NerdKeys.ico"
         Closing="Window_Closing">
-    <Grid Margin="24,20,24,0">
+    <Grid>
+    <Grid x:Name="MainContent" Margin="24,20,24,0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -267,5 +268,22 @@
             <Button Grid.Column="2" Content="{local:Loc win.btn.close}" Style="{StaticResource AccentButton}"
                     Click="Close_Click" MinWidth="96"/>
         </Grid>
+    </Grid>
+
+    <!-- Sem teclado pelo Bluetooth: o app fica cinza e nada é clicável até o teclado voltar. -->
+    <Border x:Name="KeyboardGate" Background="#B3000000" Visibility="Collapsed">
+        <Border Style="{StaticResource Card}" Width="460" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28">
+            <StackPanel>
+                <TextBlock Text="&#xE702;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="40"
+                           Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                <TextBlock x:Name="GateTitle" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center"
+                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <TextBlock x:Name="GateText" TextWrapping="Wrap" TextAlignment="Center"
+                           Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,16"/>
+                <Button x:Name="GateButton" Style="{StaticResource AccentButton}" HorizontalAlignment="Center"
+                        MinWidth="180" Click="GateButton_Click"/>
+            </StackPanel>
+        </Border>
+    </Border>
     </Grid>
 </Window>
