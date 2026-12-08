@@ -219,23 +219,24 @@
 
                     <Border Height="1" Background="{DynamicResource CardBorder}" Opacity="0.6"/>
 
-                    <!-- Idioma e aparência lado a lado (mais compacto) -->
+                    <!-- Idioma e aparência: rótulo à esquerda, lista à direita (compacto, sem cortar o texto) -->
                     <Grid Margin="0,10,0,10">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <StackPanel ToolTip="{local:Loc win.quick.language.sub}">
-                            <TextBlock Text="{local:Loc win.quick.language}" FontSize="13.5" Foreground="{DynamicResource TextPrimary}"/>
-                            <ComboBox x:Name="LanguageCombo" HorizontalAlignment="Stretch" Margin="0,6,0,0"
-                                      SelectionChanged="Language_Changed"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" ToolTip="{local:Loc win.quick.theme.sub}">
-                            <TextBlock Text="{local:Loc win.quick.theme}" FontSize="13.5" Foreground="{DynamicResource TextPrimary}"/>
-                            <ComboBox x:Name="ThemeCombo" HorizontalAlignment="Stretch" Margin="0,6,0,0"
-                                      SelectionChanged="Theme_Changed"/>
-                        </StackPanel>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="{local:Loc win.quick.language}" FontSize="13.5" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextPrimary}" Margin="0,0,12,0" ToolTip="{local:Loc win.quick.language.sub}"/>
+                        <ComboBox x:Name="LanguageCombo" Grid.Column="1" HorizontalAlignment="Stretch"
+                                  SelectionChanged="Language_Changed" ToolTip="{local:Loc win.quick.language.sub}"/>
+                        <TextBlock Grid.Row="1" Text="{local:Loc win.quick.theme}" FontSize="13.5" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextPrimary}" Margin="0,8,12,0" ToolTip="{local:Loc win.quick.theme.sub}"/>
+                        <ComboBox x:Name="ThemeCombo" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                                  SelectionChanged="Theme_Changed" ToolTip="{local:Loc win.quick.theme.sub}"/>
                     </Grid>
                     <Border Height="1" Background="{DynamicResource CardBorder}" Opacity="0.6"/>
 
