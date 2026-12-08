@@ -115,12 +115,51 @@ public partial class MainWindow : Window
     }
 
     private KeyboardLinkState _gate = KeyboardLinkState.Connected;
+    private bool _pairing;
+    private DateTime _gateQuietUntil = DateTime.MinValue;
+    private DateTime? _disconnectedSince;
+
+    /// <summary>
+    /// O assistente de pareamento está aberto por cima: o app fica escurecido, sem o cartão
+    /// de aviso (o cartão do pareamento ocupa o lugar dele).
+    /// </summary>
+    public void SetPairing(bool pairing)
+    {
+        _pairing = pairing;
+        ApplyGate(_gate);
+    }
+
+    /// <summary>
+    /// Logo depois de parear, o teclado some por alguns segundos (reconecta e o ajuste do fn
+    /// o reinicia). Nesse período "desconectado" não cobre o app.
+    /// </summary>
+    public void QuietGateFor(TimeSpan span)
+    {
+        _gateQuietUntil = DateTime.UtcNow + span;
+        ApplyGate(_gate);
+    }
 
     /// <summary>Cobre o app (cinza, nada clicável) enquanto o teclado não está conectado.</summary>
     private void ApplyGate(KeyboardLinkState state)
     {
         _gate = state;
-        if (state == KeyboardLinkState.Connected)
+        if (state == KeyboardLinkState.Disconnected) _disconnectedSince ??= DateTime.UtcNow;
+        else _disconnectedSince = null;
+
+        // "Desconectado" só cobre o app se durar mais de 6 s e não for logo depois de parear:
+        // evita a tela cinza piscando enquanto o teclado reconecta.
+        bool quietDisconnect = state == KeyboardLinkState.Disconnected &&
+            (DateTime.UtcNow < _gateQuietUntil || DateTime.UtcNow - _disconnectedSince < TimeSpan.FromSeconds(6));
+
+        if (_pairing)
+        {
+            GateCard.Visibility = Visibility.Collapsed;
+            MainContent.IsEnabled = false;
+            KeyboardGate.Visibility = Visibility.Visible;
+            return;
+        }
+        GateCard.Visibility = Visibility.Visible;
+        if (state == KeyboardLinkState.Connected || quietDisconnect)
         {
             KeyboardGate.Visibility = Visibility.Collapsed;
             MainContent.IsEnabled = true;

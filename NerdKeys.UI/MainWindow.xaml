@@ -272,7 +272,7 @@
 
     <!-- Sem teclado pelo Bluetooth: o app fica cinza e nada é clicável até o teclado voltar. -->
     <Border x:Name="KeyboardGate" Background="#B3000000" Visibility="Collapsed">
-        <Border Style="{StaticResource Card}" Width="460" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28">
+        <Border x:Name="GateCard" Style="{StaticResource Card}" Width="460" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28">
             <StackPanel>
                 <TextBlock Text="&#xE702;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="40"
                            Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" Margin="0,0,0,10"/>

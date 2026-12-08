@@ -43,6 +43,8 @@ public partial class App : System.Windows.Application
     private bool _usbWasPlugged;
     private bool _startupPairChecked;
     private bool _btWasPaired;
+    private int _unpairedTicks;
+    private DateTime _pairQuietUntil = DateTime.MinValue;
     private bool _usbChecking;
     private PairWindow? _pairWindow;
     private bool _hookEnabled = true;
@@ -595,11 +597,20 @@ public partial class App : System.Windows.Application
     /// <summary>Abre (ou traz para frente) o assistente de pareamento Bluetooth.</summary>
     public void ShowPairWindow()
     {
+        if (_pairWindow != null && _pairWindow.IsLoaded) { _pairWindow.Activate(); return; }
+
+        // O pareamento aparece sobre a janela do NerdKeys, que fica escurecida por trás.
+        ShowMainWindow();
         if (_pairWindow == null || !_pairWindow.IsLoaded)
         {
-            _pairWindow = new PairWindow();
+            _pairWindow = new PairWindow { Owner = _mainWindow };
+            _mainWindow?.SetPairing(true);
             _pairWindow.Paired += () =>
             {
+                // Logo depois de parear o teclado reconecta e o ajuste do fn o reinicia:
+                // nesse meio-tempo ele some por alguns segundos. Não reabre nada nem cobre o app.
+                _pairQuietUntil = DateTime.UtcNow.AddSeconds(60);
+                _mainWindow?.QuietGateFor(TimeSpan.FromSeconds(60));
                 // O teclado recém-pareado chega sem o ajuste do fn (o Windows recria o cache
                 // do Bluetooth). Aplica logo, sem esperar a próxima volta do vigia.
                 _appleWatcher?.Rearm();
@@ -609,7 +620,12 @@ public partial class App : System.Windows.Application
                     if (FnDescriptorPatch.HasUnpatchedKeyboard()) await TryAutoPatchAsync();
                 }));
             };
-            _pairWindow.Closed += (_, _) => _pairWindow = null;
+            _pairWindow.Closed += (_, _) =>
+            {
+                _pairWindow = null;
+                _mainWindow?.SetPairing(false);
+                _mainWindow?.Activate();
+            };
         }
         _pairWindow.Show();
         _pairWindow.Activate();
@@ -633,7 +649,12 @@ public partial class App : System.Windows.Application
             {
                 var (plugged, paired) = await Task.Run(() =>
                     (AppleUsbKeyboard.IsPlugged(), BluetoothPairing.HasPairedAppleKeyboard()));
-                if (!_startupPairChecked)
+                // Só conta "removido" depois de duas leituras seguidas (o Windows reescreve o
+                // registro do teclado ao parear e ao aplicar o ajuste do fn).
+                _unpairedTicks = paired ? 0 : _unpairedTicks + 1;
+                bool quiet = DateTime.UtcNow < _pairQuietUntil || _pairWindow != null;
+                if (quiet) { /* acabou de parear ou o assistente já está aberto */ }
+                else if (!_startupPairChecked)
                 {
                     // Ao abrir o app: sem teclado Apple pareado pelo Bluetooth, abre o assistente
                     // mesmo sem cabo (uma vez por abertura; "Fechar" deixa para a próxima).
@@ -649,14 +670,15 @@ public partial class App : System.Windows.Application
                     CrashLog.Info("bt-pair", "Teclado Apple no cabo sem pareamento Bluetooth: abrindo o assistente.");
                     ShowPairWindow();
                 }
-                else if (_btWasPaired && !paired)
+                else if (_btWasPaired && _unpairedTicks >= 2)
                 {
                     // O teclado foi removido do Bluetooth com o app aberto: pareia de novo.
                     CrashLog.Info("bt-pair", "Teclado Apple removido do Bluetooth: abrindo o assistente.");
                     ShowPairWindow();
                 }
                 _usbWasPlugged = plugged;
-                _btWasPaired = paired;
+                if (paired) _btWasPaired = true;
+                else if (_unpairedTicks >= 2 && !quiet) _btWasPaired = false;
             }
             catch (Exception ex) { CrashLog.Write(ex, "usb-watch"); }
             finally { _usbChecking = false; }

@@ -101,8 +101,8 @@ public partial class PairWindow : Window
                     SetStatus(Loc.T("pair.ok", k.Name), false);
                     CrashLog.Info("bt-pair", $"Pareado: {k}");
                     Paired?.Invoke();
-                    // A tela cobre tudo: some sozinha depois de mostrar o "pronto".
-                    _ = Task.Delay(4000).ContinueWith(_ => Dispatcher.BeginInvoke(Close));
+                    // Mostra o "pronto" por alguns segundos e fecha sozinho.
+                    CloseSoon();
                     break;
                 case PairResult.NoRadio:
                     SetStatus(Loc.T("pair.noRadio"), false);
@@ -126,6 +126,12 @@ public partial class PairWindow : Window
             RetryButton.Visibility = Visibility.Visible;
         }
         finally { _busy = false; }
+    }
+
+    private async void CloseSoon()
+    {
+        await Task.Delay(3000);
+        if (IsLoaded) Close();
     }
 
     private void Retry_Click(object sender, RoutedEventArgs e) => _ = SearchAsync();
