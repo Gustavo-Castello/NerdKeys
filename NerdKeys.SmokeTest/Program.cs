@@ -84,10 +84,17 @@ Check("BLUETOOTH_DEVICE_SEARCH_PARAMS tem 40 bytes (x64)", btSizes.SearchParams 
 Check("BLUETOOTH_AUTHENTICATE_RESPONSE tem 48 bytes (x64)", btSizes.AuthResponse == 48);
 byte[] fnPatched = { 0x05, 0x01, 0x06, 0x07, 0x00, 0x09, 0x73, 0x81, 0x02, 0xC0 };
 byte[] fnOrig = { 0x05, 0x01, 0x06, 0x01, 0xFF, 0x09, 0x03, 0x81, 0x02, 0xC0 };
+var fnP = FnDescriptorPatch.FnState.Patched; var fnU = FnDescriptorPatch.FnState.Unpatched;
 Check("re-pareado sem patch + antigo com patch: não conta como aplicado",
-    !FnDescriptorPatch.IsFullyPatched(new[] { fnPatched, fnOrig }));
-Check("todos com patch: aplicado", FnDescriptorPatch.IsFullyPatched(new[] { fnPatched, fnPatched }));
-Check("nenhum teclado: não aplicado", !FnDescriptorPatch.IsFullyPatched(Array.Empty<byte[]>()));
+    !FnDescriptorPatch.IsFullyPatched(new[] { fnP, fnU }));
+Check("todos com patch: aplicado", FnDescriptorPatch.IsFullyPatched(new[] { fnP, fnP }));
+Check("nenhum teclado: não aplicado", !FnDescriptorPatch.IsFullyPatched(Array.Empty<FnDescriptorPatch.FnState>()));
+Check("CachedServices com patch vale mesmo com Dynamic regravado sem patch",
+    FnDescriptorPatch.KeyboardState(new[] { fnPatched }, new[] { fnOrig }) == fnP);
+Check("sem CachedServices, vale o Dynamic com patch",
+    FnDescriptorPatch.KeyboardState(Array.Empty<byte[]>(), new[] { fnPatched }) == fnP);
+Check("re-pareado (CachedServices sem patch) precisa de ajuste",
+    FnDescriptorPatch.KeyboardState(new[] { fnOrig }, new[] { fnOrig }) == fnU);
 var btMissing = BluetoothPairing.MissingNativeFunctions();
 Check($"todas as funções Bluetooth existem na DLL (faltando: {string.Join(", ", btMissing)})", btMissing.Count == 0);
 Check("classe 0x002540 é teclado", BluetoothPairing.IsKeyboardClass(0x002540));

@@ -51,69 +51,97 @@ public static class FnDescriptorPatch
         }
     }
 
-    private static bool Scan() => AnyKeyboard(PatchedFn);
+    private static bool Scan() => ReadStates().Contains(FnState.Patched);
 
     /// <summary>
     /// True se existe um Magic Keyboard Apple pareado cujo descritor ainda NÃO foi
-    /// ajustado (ou seja, continua com os bytes originais do fn). É o gatilho para a
-    /// auto-aplicação: teclado novo ou re-pareado perde o patch do cache.
+    /// ajustado. É o gatilho para a auto-aplicação: teclado novo ou re-pareado perde o
+    /// patch do cache.
     /// </summary>
-    public static bool HasUnpatchedKeyboard() => AnyKeyboard(OrigFn);
+    public static bool HasUnpatchedKeyboard() => ReadStates().Contains(FnState.Unpatched);
 
-    /// <summary>
-    /// True quando há teclado com o patch e NENHUM sem ele. <see cref="IsApplied"/> sozinho
-    /// não basta para confirmar uma reaplicação: com um teclado antigo já ajustado no
-    /// registro, ele dá true mesmo com o teclado recém-pareado ainda sem ajuste.
-    /// </summary>
-    public static bool IsFullyApplied() => IsApplied(force: true) && !HasUnpatchedKeyboard();
+    /// <summary>True quando há teclado com o patch e nenhum sem ele (confirma uma reaplicação).</summary>
+    public static bool IsFullyApplied()
+    {
+        var states = ReadStates();
+        bool ok = states.Contains(FnState.Patched) && !states.Contains(FnState.Unpatched);
+        lock (CacheLock) { _cached = states.Contains(FnState.Patched); _cachedAt = DateTime.UtcNow; }
+        return ok;
+    }
 
-    /// <summary>Mesma regra de <see cref="IsFullyApplied"/> sobre descritores dados (para testes).</summary>
-    public static bool IsFullyPatched(System.Collections.Generic.IEnumerable<byte[]> descriptors)
+    /// <summary>Mesma regra de <see cref="IsFullyApplied"/> sobre estados dados (para testes).</summary>
+    public static bool IsFullyPatched(System.Collections.Generic.IEnumerable<FnState> states)
     {
         bool any = false;
-        foreach (var d in descriptors)
+        foreach (var st in states)
         {
-            if (Contains(d, OrigFn)) return false;
-            if (Contains(d, PatchedFn)) any = true;
+            if (st == FnState.Unpatched) return false;
+            if (st == FnState.Patched) any = true;
         }
         return any;
     }
 
-    /// <summary>Varre os teclados Apple pareados procurando a assinatura <paramref name="signature"/>.</summary>
-    private static bool AnyKeyboard(byte[] signature)
+    /// <summary>Estado do fn de um teclado.</summary>
+    public enum FnState { Unknown, Patched, Unpatched }
+
+    /// <summary>
+    /// Estado de UM teclado a partir dos descritores em cache. O Windows monta o teclado com
+    /// o CachedServices quando ele existe; o DynamicCachedServices é regravado pelo Windows a
+    /// cada reconexão (volta sem o patch) e só conta quando não há CachedServices. Antes, um
+    /// DynamicCachedServices sem patch fazia o app reaplicar sem parar, reiniciando o teclado,
+    /// mesmo com o fn funcionando.
+    /// </summary>
+    public static FnState KeyboardState(System.Collections.Generic.IEnumerable<byte[]> cached,
+                                        System.Collections.Generic.IEnumerable<byte[]> dynamic)
     {
+        var c = Classify(cached);
+        return c != FnState.Unknown ? c : Classify(dynamic);
+    }
+
+    private static FnState Classify(System.Collections.Generic.IEnumerable<byte[]> blobs)
+    {
+        bool patched = false, orig = false;
+        foreach (var d in blobs)
+        {
+            if (Contains(d, PatchedFn)) patched = true;
+            if (Contains(d, OrigFn)) orig = true;
+        }
+        return orig ? FnState.Unpatched : patched ? FnState.Patched : FnState.Unknown;
+    }
+
+    /// <summary>Estado de cada Magic Keyboard pareado (leitura do registro).</summary>
+    private static System.Collections.Generic.List<FnState> ReadStates()
+    {
+        var list = new System.Collections.Generic.List<FnState>();
         try
         {
             using var root = Registry.LocalMachine.OpenSubKey(DevicesKey);
-            if (root == null) return false;
+            if (root == null) return list;
 
             foreach (var mac in root.GetSubKeyNames())
             {
                 using var dev = root.OpenSubKey(mac);
                 if (dev == null) continue;
-
                 if (dev.GetValue("VID") is not int vid || vid != AppleVid) continue;
                 if (dev.GetValue("PID") is not int pid || Array.IndexOf(KeyboardPids, pid) < 0) continue;
-
-                foreach (var sub in new[] { "CachedServices", "DynamicCachedServices" })
-                {
-                    using var services = dev.OpenSubKey(sub);
-                    if (services == null) continue;
-
-                    foreach (var name in services.GetValueNames())
-                    {
-                        if (services.GetValue(name) is byte[] data && Contains(data, signature))
-                            return true;
-                    }
-                }
+                list.Add(KeyboardState(Blobs(dev, "CachedServices"), Blobs(dev, "DynamicCachedServices")));
             }
         }
         catch
         {
             // Sem acesso ao registro: trata como não encontrado.
         }
+        return list;
+    }
 
-        return false;
+    private static System.Collections.Generic.List<byte[]> Blobs(RegistryKey dev, string sub)
+    {
+        var list = new System.Collections.Generic.List<byte[]>();
+        using var services = dev.OpenSubKey(sub);
+        if (services == null) return list;
+        foreach (var name in services.GetValueNames())
+            if (services.GetValue(name) is byte[] data) list.Add(data);
+        return list;
     }
 
     private static bool Contains(byte[] haystack, byte[] needle)
