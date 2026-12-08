@@ -317,6 +317,13 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
                 foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(
                     System.IO.File.ReadAllText(CrashLog.FilePath), @"InstallLayoutOrTip\(([0-9A-Fa-f]{4}:[^)]+)\) = True"))
                     if (!found.Contains(m.Groups[1].Value)) found.Add(m.Groups[1].Value);
+            // Até a 3.3 o "Automático" punha o EUA-Internacional no idioma do Windows.
+            // Agora o Automático usa o layout do Mac, então esse sai da lista também.
+            string oldAuto = $"{DefaultInputLanguage():X4}:{UsInternationalKlid}";
+            if (LayoutCatalog.IsInstalled(LayoutCatalog.MacIntlKlid)
+                && Array.Exists(LoadedLayouts(), h => string.Equals(TipFromHkl(h), oldAuto, StringComparison.OrdinalIgnoreCase))
+                && !found.Exists(t => t.Equals(oldAuto, StringComparison.OrdinalIgnoreCase)))
+                found.Add(oldAuto);
             return found;
         }
         catch { return new List<string>(); }
