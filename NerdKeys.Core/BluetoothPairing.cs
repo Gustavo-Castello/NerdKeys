@@ -28,7 +28,7 @@ public sealed record BluetoothKeyboard(ulong Address, string Name, bool Paired, 
 public enum PairResult { Paired, Cancelled, Failed, NoRadio }
 
 /// <summary>
-/// Pareamento do teclado pelo Bluetooth com as APIs públicas do Windows (BluetoothApis.dll),
+/// Pareamento do teclado pelo Bluetooth com as APIs públicas do Windows (bthprops.cpl),
 /// sem passar pela tela de Configurações. Busca teclados visíveis (o Magic Keyboard fica
 /// visível por alguns minutos depois de ser desligado e ligado), pareia, responde à
 /// confirmação do Windows e liga o serviço de teclado (HID).
@@ -252,7 +252,7 @@ public static class BluetoothPairing
     private static BLUETOOTH_DEVICE_INFO NewDeviceInfo()
         => new() { dwSize = (uint)Marshal.SizeOf<BLUETOOTH_DEVICE_INFO>(), szName = "" };
 
-    // ---------- P/Invoke (BluetoothApis.dll) ----------
+    // ---------- P/Invoke (bthprops.cpl) ----------
 
     private const int ERROR_CANCELLED = 1223, ERROR_NO_MORE_ITEMS = 259;
     private const int MITMProtectionNotRequiredGeneralBonding = 4;
@@ -311,7 +311,9 @@ public static class BluetoothPairing
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     internal delegate bool PFN_AUTHENTICATION_CALLBACK_EX(IntPtr pvParam, IntPtr pAuthCallbackParams);
 
-    private const string Dll = "BluetoothApis.dll";
+    // bthprops.cpl exporta todas (BluetoothApis.dll não tem as de autenticação:
+    // BluetoothAuthenticateDeviceEx & cia. davam "Entry point was not found").
+    private const string Dll = "bthprops.cpl";
 
     [DllImport(Dll, SetLastError = true)]
     private static extern IntPtr BluetoothFindFirstRadio(ref BLUETOOTH_FIND_RADIO_PARAMS p, out IntPtr radio);

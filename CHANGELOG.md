@@ -12,6 +12,7 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
   pairs it without going through Windows Settings. If Windows asks for a code, the assistant shows it: type it on
   the keyboard and press Enter. After pairing, the fn fix and the Mac top row are applied automatically. You can
   also open it from the tray (**Pair keyboard over Bluetooth…**) or from the main window.
+  The assistant dims the whole screen so it is easy to notice, and closes on its own once the keyboard is paired.
   A Mac pairs over the cable itself using an Apple protocol that is not public, so on Windows the cable is the
   trigger and the pairing happens over Bluetooth.
 - If the keyboard was paired before but no longer connects (for example, after using it with a Mac), the assistant

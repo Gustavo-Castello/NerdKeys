@@ -101,6 +101,8 @@ public partial class PairWindow : Window
                     SetStatus(Loc.T("pair.ok", k.Name), false);
                     CrashLog.Info("bt-pair", $"Pareado: {k}");
                     Paired?.Invoke();
+                    // A tela cobre tudo: some sozinha depois de mostrar o "pronto".
+                    _ = Task.Delay(4000).ContinueWith(_ => Dispatcher.BeginInvoke(Close));
                     break;
                 case PairResult.NoRadio:
                     SetStatus(Loc.T("pair.noRadio"), false);
