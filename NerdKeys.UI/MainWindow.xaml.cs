@@ -286,6 +286,9 @@ public partial class MainWindow : Window
         SetSaved(Loc.T("win.top.done", mudou), Verde);
     }
 
+    private void Pair_Click(object sender, RoutedEventArgs e)
+        => ((App)System.Windows.Application.Current).ShowPairWindow();
+
     private void Detect_Click(object sender, RoutedEventArgs e)
     {
         if (!_hook.IsRunning)

@@ -4,6 +4,19 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.2.0] - 2026-12-08
+
+### Added
+- **Bluetooth pairing assistant.** Plug the Magic Keyboard into the PC with the cable and, if it is not paired over
+  Bluetooth yet, NerdKeys opens the assistant on its own. Turn the keyboard off and on, and NerdKeys finds it and
+  pairs it without going through Windows Settings. If Windows asks for a code, the assistant shows it: type it on
+  the keyboard and press Enter. After pairing, the fn fix and the Mac top row are applied automatically. You can
+  also open it from the tray (**Pair keyboard over Bluetooth…**) or from the main window.
+  A Mac pairs over the cable itself using an Apple protocol that is not public, so on Windows the cable is the
+  trigger and the pairing happens over Bluetooth.
+- If the keyboard was paired before but no longer connects (for example, after using it with a Mac), the assistant
+  removes the old pairing and pairs it again.
+
 ## [3.1.0] - 2026-12-08
 
 ### Fixed

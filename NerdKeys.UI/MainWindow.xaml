@@ -95,6 +95,7 @@
                         <Button Content="{local:Loc win.btn.detect}" Click="Detect_Click" Margin="0,0,8,8"/>
                         <Button Content="{local:Loc win.btn.topRow}" Click="ApplyTopRow_Click" Margin="0,0,8,8"
                                 ToolTip="{local:Loc win.tip.topRow}"/>
+                        <Button Content="{local:Loc tray.pair}" Click="Pair_Click" Margin="0,0,8,8"/>
                         <Button Content="{local:Loc win.btn.edit}" Click="Edit_Click" Margin="0,0,8,8"/>
                         <Button Content="{local:Loc win.btn.remove}" Click="Remove_Click" Margin="0,0,0,8"/>
                     </WrapPanel>

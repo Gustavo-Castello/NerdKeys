@@ -77,6 +77,24 @@ Check("rótulo F12 é 'F12'", SpecialKeys.Describe(0x7B) == "F12");
 Check("rótulo Backspace nomeado", SpecialKeys.Describe(NativeMethods.VK_BACK).StartsWith("Delete"));
 Check("rótulo Delete-frente nomeado", SpecialKeys.Describe(NativeMethods.VK_DELETE) == Loc.T("key.deleteFwd"));
 
+// ---------- Assistente de pareamento Bluetooth ----------
+var btSizes = BluetoothPairing.NativeSizes();
+Check("BLUETOOTH_DEVICE_INFO tem 560 bytes", btSizes.DeviceInfo == 560);
+Check("BLUETOOTH_DEVICE_SEARCH_PARAMS tem 40 bytes (x64)", btSizes.SearchParams == 40);
+Check("BLUETOOTH_AUTHENTICATE_RESPONSE tem 48 bytes (x64)", btSizes.AuthResponse == 48);
+Check("classe 0x002540 é teclado", BluetoothPairing.IsKeyboardClass(0x002540));
+Check("classe 0x002580 (mouse) não é teclado", !BluetoothPairing.IsKeyboardClass(0x002580));
+Check("endereço formatado", BluetoothPairing.FormatAddress(0x001122AABBCC) == "00:11:22:AA:BB:CC");
+var kbNew = new BluetoothKeyboard(1, "Magic Keyboard", false, false);
+var kbOther = new BluetoothKeyboard(2, "Logitech K380", false, false);
+var kbPaired = new BluetoothKeyboard(3, "Magic Keyboard", true, true);
+Check("escolhe o Magic Keyboard não pareado", BluetoothPairing.PickCandidate(new[] { kbOther, kbNew, kbPaired }) == kbNew);
+Check("único teclado não pareado é escolhido", BluetoothPairing.PickCandidate(new[] { kbOther, kbPaired }) == kbOther);
+Check("dois Magic Keyboards: pergunta", BluetoothPairing.PickCandidate(new[] { kbNew, kbNew with { Address = 9 } }) == null);
+Check("só pareados: nada a parear", BluetoothPairing.PickCandidate(new[] { kbPaired }) == null);
+Check("USB do Magic Keyboard reconhecido", AppleUsbKeyboard.MatchesAppleKeyboard(@"USB\VID_05AC&PID_029C\ABC123"));
+Check("outro aparelho Apple USB ignorado", !AppleUsbKeyboard.MatchesAppleKeyboard(@"USB\VID_05AC&PID_12A8\X"));
+
 // ---------- Default options trazem fn+Delete ----------
 var tmpCfg = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mkm_defcheck_" + Guid.NewGuid().ToString("N") + ".json");
 var defIo = new AppConfig(tmpCfg);

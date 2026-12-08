@@ -39,6 +39,10 @@ public partial class App : System.Windows.Application
     private AppleKeyboardWatcher? _appleWatcher;
     private bool _autoPatching;
     private System.Windows.Threading.DispatcherTimer? _topRowTimer;
+    private System.Windows.Threading.DispatcherTimer? _usbTimer;
+    private bool _usbWasPlugged;
+    private bool _usbChecking;
+    private PairWindow? _pairWindow;
     private bool _hookEnabled = true;
     private Exception? _hookStartError;
     private SingleInstance? _instance;
@@ -178,6 +182,10 @@ public partial class App : System.Windows.Application
         _miCable.Click += (_, _) => _ = SetCableChargeOnlyAsync(!CableChargeOnly.IsEnabled());
         menu.Items.Add(_miCable);
 
+        var miPair = new ToolStripMenuItem(Loc.T("tray.pair"));
+        miPair.Click += (_, _) => ShowPairWindow();
+        menu.Items.Add(miPair);
+
         var miFolder = new ToolStripMenuItem(Loc.T("tray.openFolder"));
         miFolder.Click += (_, _) =>
         {
@@ -288,6 +296,9 @@ public partial class App : System.Windows.Application
         _appleWatcher = new AppleKeyboardWatcher();
         _appleWatcher.UnpatchedKeyboardDetected += OnUnpatchedKeyboardDetected;
         _appleWatcher.Start();
+
+        // Teclado no cabo e ainda sem Bluetooth: abre o assistente de pareamento sozinho.
+        StartUsbWatch();
 
         // Atualizações: confere 20 s depois de abrir e depois 1x por dia (só avisa; instala com 1 clique).
         _tray.BalloonTipClicked += (_, _) => { if (_pendingUpdate != null) _ = InstallUpdateAsync(_pendingUpdate); };
@@ -567,6 +578,53 @@ public partial class App : System.Windows.Application
             return final;
         }
         finally { _cableBusy = false; }
+    }
+
+    /// <summary>Abre (ou traz para frente) o assistente de pareamento Bluetooth.</summary>
+    public void ShowPairWindow()
+    {
+        if (_pairWindow == null || !_pairWindow.IsLoaded)
+        {
+            _pairWindow = new PairWindow();
+            _pairWindow.Paired += () =>
+            {
+                // O teclado recém-pareado chega sem o ajuste do fn: o vigia aplica sozinho.
+                _appleWatcher?.Rearm();
+            };
+            _pairWindow.Closed += (_, _) => _pairWindow = null;
+        }
+        _pairWindow.Show();
+        _pairWindow.Activate();
+    }
+
+    /// <summary>
+    /// Confere a cada 4 s se um Magic Keyboard foi ligado no cabo. Quando aparece (ou já
+    /// está no cabo ao abrir o app) e nenhum teclado Apple está pareado pelo Bluetooth,
+    /// abre o assistente: é o mais perto do "ligou o cabo, pareou" do Mac que dá para fazer
+    /// sem o protocolo da Apple.
+    /// </summary>
+    private void StartUsbWatch()
+    {
+        _usbTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        _usbTimer.Tick += async (_, _) =>
+        {
+            if (_usbChecking) return;
+            _usbChecking = true;
+            try
+            {
+                var (plugged, paired) = await Task.Run(() =>
+                    (AppleUsbKeyboard.IsPlugged(), BluetoothPairing.HasPairedAppleKeyboard()));
+                if (plugged && !_usbWasPlugged && !paired)
+                {
+                    CrashLog.Info("bt-pair", "Teclado Apple no cabo sem pareamento Bluetooth: abrindo o assistente.");
+                    ShowPairWindow();
+                }
+                _usbWasPlugged = plugged;
+            }
+            catch (Exception ex) { CrashLog.Write(ex, "usb-watch"); }
+            finally { _usbChecking = false; }
+        };
+        _usbTimer.Start();
     }
 
     private void ShowMainWindow()
