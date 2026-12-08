@@ -493,7 +493,8 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         return $"{language} – {LayoutName(klid)}";
     }
 
-    private static string LayoutName(string klid)
+    /// <summary>Nome do layout no idioma do Windows (ex.: "Estados Unidos-Internacional").</summary>
+    public static string LayoutName(string klid)
     {
         try
         {
@@ -507,6 +508,57 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         }
         catch { }
         return klid;
+    }
+
+    // ------------------------------------------------------------------ prévia
+
+    /// <summary>O que uma tecla digita: normal, com Shift e com ⌥ direito (AltGr); "*" no fim = acento.</summary>
+    public readonly record struct KeyFace(string Normal, string Shift, string AltGr);
+
+    /// <summary>
+    /// Como cada tecla (por scan code) sai num layout, para desenhar a prévia. Usa o
+    /// layout já carregado no Windows quando houver (qualquer idioma); senão carrega só
+    /// para ler e descarrega em seguida.
+    /// </summary>
+    public static Dictionary<ushort, KeyFace> Preview(string klid, IEnumerable<ushort> scans)
+    {
+        var result = new Dictionary<ushort, KeyFace>();
+        IntPtr hkl = IntPtr.Zero;
+        bool loadedHere = false;
+        foreach (var h in LoadedLayouts())
+        {
+            var tip = TipFromHkl(h);
+            if (tip != null && tip.EndsWith(":" + klid, StringComparison.OrdinalIgnoreCase)) { hkl = h; break; }
+        }
+        if (hkl == IntPtr.Zero)
+        {
+            var before = LoadedLayouts();
+            hkl = LoadKeyboardLayout(klid, KLF_NOTELLSHELL);
+            loadedHere = hkl != IntPtr.Zero && !Array.Exists(before, h => SameHkl(h, hkl));
+        }
+        if (hkl == IntPtr.Zero) return result;
+        try
+        {
+            var normal = new byte[256];
+            var shift = new byte[256]; shift[VK_SHIFT] = 0x80;
+            var altgr = new byte[256]; altgr[VK_CONTROL] = 0x80; altgr[VK_MENU] = 0x80;
+            foreach (var sc in scans)
+            {
+                result[sc] = new KeyFace(Face(sc, normal, hkl), Face(sc, shift, hkl), Face(sc, altgr, hkl));
+            }
+        }
+        finally
+        {
+            if (loadedHere) UnloadKeyboardLayout(hkl);
+        }
+        return result;
+    }
+
+    private static string Face(ushort scan, byte[] state, IntPtr hkl)
+    {
+        var r = Translate(scan, false, state, hkl);
+        if (r.Dead) return r.Text + "*";
+        return r.Text.Length == 1 && !char.IsWhiteSpace(r.Text[0]) ? r.Text : "";
     }
 
     // ------------------------------------------------------------------ funções puras (testadas)
@@ -600,6 +652,9 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         public IntPtr dwExtraInfo;
     }
 
+    private const uint KLF_NOTELLSHELL = 0x80;
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr LoadKeyboardLayout(string klid, uint flags);
+    [DllImport("user32.dll")] private static extern bool UnloadKeyboardLayout(IntPtr hkl);
     [DllImport("user32.dll")] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vk);
     [DllImport("user32.dll")] private static extern short GetKeyState(int vk);

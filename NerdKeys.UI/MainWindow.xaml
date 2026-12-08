@@ -240,8 +240,10 @@
                                   SelectionChanged="Theme_Changed" ToolTip="{local:Loc win.quick.theme.sub}"/>
                         <TextBlock Grid.Row="2" Text="{local:Loc win.quick.layout}" FontSize="13.5" VerticalAlignment="Center"
                                    Foreground="{DynamicResource TextPrimary}" Margin="0,8,12,0" ToolTip="{local:Loc win.quick.layout.sub}"/>
-                        <ComboBox x:Name="LayoutCombo" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,8,0,0"
-                                  SelectionChanged="Layout_Changed" ToolTip="{local:Loc win.quick.layout.sub}"/>
+                        <Button x:Name="LayoutButton" Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                                HorizontalContentAlignment="Left" Click="Layout_Click" ToolTip="{local:Loc win.quick.layout.sub}">
+                            <TextBlock x:Name="LayoutButtonText" TextTrimming="CharacterEllipsis"/>
+                        </Button>
                     </Grid>
                     <Border Height="1" Background="{DynamicResource CardBorder}" Opacity="0.6"/>
 

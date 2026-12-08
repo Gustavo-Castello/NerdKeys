@@ -1,0 +1,61 @@
+using System.Collections.Generic;
+
+namespace NerdKeys.Core;
+
+/// <summary>
+/// Layouts oferecidos na tela "Layout do teclado". São layouts que já vêm no
+/// Windows; o NerdKeys usa sempre o idioma do Windows com o layout escolhido
+/// (ex.: Português (Brasil) + Estados Unidos-Internacional) e adiciona o layout
+/// à lista do Windows na primeira vez que ele for usado.
+/// </summary>
+public static class LayoutCatalog
+{
+    /// <summary>Uma opção da tela. <see cref="Klid"/> vazio = "Não trocar".</summary>
+    public sealed record Entry(string Setting, string Klid, string? DescriptionKey, bool Recommended = false);
+
+    public static IReadOnlyList<Entry> Entries { get; } = new List<Entry>
+    {
+        // Automático = idioma do Windows + EUA-Internacional (acentos como no Mac).
+        new(KeyboardLayoutSwitcher.Auto, KeyboardLayoutSwitcher.UsInternationalKlid, "layoutwin.desc.auto", Recommended: true),
+        new("00000409", "00000409", "layoutwin.desc.us"),
+        new("00010409", "00010409", null),          // Dvorak
+        new("00000809", "00000809", "layoutwin.desc.uk"),
+        new("00000416", "00000416", "layoutwin.desc.abnt"),
+        new("00010416", "00010416", "layoutwin.desc.abnt"),
+        new("00000816", "00000816", "layoutwin.desc.iso"),
+        new("0000040A", "0000040A", "layoutwin.desc.iso"),
+        new("0000080A", "0000080A", "layoutwin.desc.iso"),
+        new("0000040C", "0000040C", "layoutwin.desc.iso"),
+        new("00000407", "00000407", "layoutwin.desc.iso"),
+        new("00000410", "00000410", "layoutwin.desc.iso"),
+        new(KeyboardLayoutSwitcher.Off, "", "layoutwin.desc.off"),
+    };
+
+    /// <summary>
+    /// Valor gravado na opção para uma escolha da tela: "auto", "off" ou o tip
+    /// "idioma do Windows:KLID".
+    /// </summary>
+    public static string SettingFor(Entry e) =>
+        e.Setting is KeyboardLayoutSwitcher.Auto or KeyboardLayoutSwitcher.Off
+            ? e.Setting
+            : $"{KeyboardLayoutSwitcher.DefaultInputLanguage():X4}:{e.Klid}";
+
+    /// <summary>KLID de uma opção gravada ("auto" = EUA-Internacional; "off" = vazio).</summary>
+    public static string KlidOf(string setting)
+    {
+        if (setting == KeyboardLayoutSwitcher.Off) return "";
+        if (setting == KeyboardLayoutSwitcher.Auto || string.IsNullOrWhiteSpace(setting)) return KeyboardLayoutSwitcher.UsInternationalKlid;
+        return KeyboardLayoutSwitcher.TryParseTip(setting, out _, out var klid) ? klid : KeyboardLayoutSwitcher.UsInternationalKlid;
+    }
+
+    /// <summary>
+    /// Teclas do Magic Keyboard (padrão americano) por fileira, em scan codes, para a prévia.
+    /// </summary>
+    public static readonly ushort[][] Rows =
+    {
+        new ushort[] { 0x29, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D },
+        new ushort[] { 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x2B },
+        new ushort[] { 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28 },
+        new ushort[] { 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35 },
+    };
+}

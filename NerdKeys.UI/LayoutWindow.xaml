@@ -1,0 +1,59 @@
+<Window x:Class="NerdKeys.UI.LayoutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NerdKeys.UI" Title="{local:Loc layoutwin.title}"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Foreground="{DynamicResource TextPrimary}"
+        Icon="Assets/NerdKeys.ico"
+        FontFamily="Segoe UI Variable Text, Segoe UI">
+    <!-- Cartão sobre a janela do NerdKeys, que fica escurecida por trás (como o pareamento). -->
+    <Border Style="{StaticResource Card}" Margin="28" Padding="24">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="32" ShadowDepth="6" Opacity="0.45"/>
+        </Border.Effect>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,0,0,6">
+                <TextBlock Text="&#xE765;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="22"
+                           Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBlock Text="{local:Loc layoutwin.title}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </StackPanel>
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{local:Loc layoutwin.intro}" TextWrapping="Wrap" MaxWidth="900"
+                       HorizontalAlignment="Left" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,14"/>
+
+            <ListBox x:Name="LayoutList" Grid.Row="2" Height="390" Margin="0,0,16,0"
+                     SelectionChanged="LayoutList_SelectionChanged"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+
+            <StackPanel Grid.Row="2" Grid.Column="1">
+                <TextBlock x:Name="PreviewTitle" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,2"/>
+                <TextBlock x:Name="PreviewSub" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap" MaxWidth="600"
+                           HorizontalAlignment="Left" Margin="0,0,0,12"/>
+                <Border Background="{DynamicResource Subtle}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1"
+                        CornerRadius="12" Padding="12">
+                    <StackPanel x:Name="KeyboardPanel"/>
+                </Border>
+                <TextBlock Text="{local:Loc layoutwin.legend}" Foreground="{DynamicResource TextSecondary}" FontSize="12"
+                           TextWrapping="Wrap" MaxWidth="600" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+            </StackPanel>
+
+            <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+                <Button Content="{local:Loc layoutwin.cancel}" Click="Cancel_Click" IsCancel="True" MinWidth="95" Margin="0,0,8,0"/>
+                <Button x:Name="UseButton" Content="{local:Loc layoutwin.use}" Click="Use_Click" IsDefault="True" MinWidth="130"
+                        Style="{StaticResource AccentButton}"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>
