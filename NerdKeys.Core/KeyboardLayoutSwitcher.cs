@@ -497,7 +497,19 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     /// <summary>Nome do layout no idioma do Windows (ex.: "Estados Unidos-Internacional").</summary>
     public static string LayoutName(string klid)
     {
-        if (IsImeTip(klid)) return ImeName(klid) ?? klid;
+        if (IsImeTip(klid))
+        {
+            // "Microsoft IME" existe em japonês e em coreano: mostra o idioma junto.
+            string ime = ImeName(klid) ?? klid;
+            try
+            {
+                var c = CultureInfo.GetCultureInfo(ushort.Parse(klid[..4], NumberStyles.HexNumber));
+                string lang = c.DisplayName;
+                if (lang.Length > 0) return $"{char.ToUpper(lang[0])}{lang[1..]} – {ime}";
+            }
+            catch { }
+            return ime;
+        }
         try
         {
             using var k = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Control\Keyboard Layouts\{klid}");
