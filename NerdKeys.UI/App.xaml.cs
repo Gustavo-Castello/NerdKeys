@@ -38,6 +38,7 @@ public partial class App : System.Windows.Application
     private BatteryTrayIcon? _battery;
     private AppleKeyboardWatcher? _appleWatcher;
     private bool _autoPatching;
+    private System.Windows.Threading.DispatcherTimer? _topRowTimer;
     private bool _hookEnabled = true;
     private Exception? _hookStartError;
     private SingleInstance? _instance;
@@ -67,6 +68,11 @@ public partial class App : System.Windows.Application
 
         // Quem vem do MacKeyMapper: "Iniciar com o Windows" passa a abrir o NerdKeys.
         LegacyMigration.MigrateStartup();
+
+        // Instalação nova: já deixa abrindo com o Windows, senão o teclado para de
+        // funcionar no próximo reinício até alguém abrir o app na mão.
+        if (_config.IsFirstRun && _options.StartWithWindows && !StartupRegistrar.IsEnabled())
+            StartupRegistrar.SetEnabled(true);
 
         // ---------- Erros inesperados: registra e segue ----------
         DispatcherUnhandledException += OnDispatcherUnhandledException;
@@ -308,14 +314,32 @@ public partial class App : System.Windows.Application
     /// F1–F12 "sempre" quebraria as teclas de função), e tenta de novo no próximo
     /// início, quando o teclado estiver pareado e o patch aplicado.
     /// </summary>
-    private async void MaybeAutoApplyMacLayout()
+    private void MaybeAutoApplyMacLayout()
     {
         if (_options.TopRowApplied) return;
+        if (TryApplyMacLayoutNow()) return;
 
-        // O patch é lido do registro; espera um pouco caso o teclado esteja conectando.
-        for (int i = 0; i < 10 && !FnDescriptorPatch.IsApplied(); i++)
-            await Task.Delay(500);
-        if (!FnDescriptorPatch.IsApplied()) return;
+        // Ainda sem o ajuste (instalador acabou de reiniciar o teclado, teclado desligado,
+        // ainda não pareado ou no cabo): confere a cada 5 s até conseguir. Antes só havia
+        // uma tentativa de 5 s ao abrir, e numa instalação nova o teclado quase sempre
+        // ainda estava reconectando, então a fileira superior não vinha ligada.
+        _topRowTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _topRowTimer.Tick += (_, _) =>
+        {
+            if (_options.TopRowApplied || TryApplyMacLayoutNow())
+            {
+                _topRowTimer?.Stop();
+                _topRowTimer = null;
+            }
+        };
+        _topRowTimer.Start();
+    }
+
+    /// <summary>Aplica a fileira superior se o fn já chega ao app. true quando aplicou.</summary>
+    private bool TryApplyMacLayoutNow()
+    {
+        // force: o cache de 10 s do IsApplied guardaria o "ainda não" da primeira leitura.
+        if (!FnDescriptorPatch.IsApplied(force: true)) return false;
 
         MacLayout.EnsureTopRow(_options.Maps, withFnKeys: true);
         _options.TopRowApplied = true;
@@ -325,6 +349,9 @@ public partial class App : System.Windows.Application
             _remapper.Reload(_options.Maps);
         }
         catch { /* sem permissão de escrita: segue com o que está em memória */ }
+        _mainWindow?.ReloadMaps();
+        CrashLog.Info("layout", "Fileira superior do Mac aplicada automaticamente.");
+        return true;
     }
 
     // ---------- Auto-detecção de teclado Apple sem patch ----------

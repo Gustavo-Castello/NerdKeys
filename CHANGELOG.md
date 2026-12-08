@@ -4,6 +4,25 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.1.0] - 2026-12-08
+
+### Fixed
+- **The Mac top row now turns on by itself after a fresh install.** NerdKeys checked only once, for 5 seconds at
+  startup, whether the fn key was ready, and a cached answer made even that one check see "not yet". Right after
+  installing, the keyboard is usually still reconnecting, so you had to click **Mac top row** yourself. Now
+  NerdKeys keeps checking every 5 seconds and turns the top row on (brightness, media, volume, emoji on fn, lock
+  key, fn+Delete) as soon as the keyboard is ready, even if it is paired or turned on later. If the main window is
+  open, the list updates on its own. This happens only once: after that your changes are kept.
+
+### Changed
+- **Start with Windows is on for new installs.** Without NerdKeys running the keys go back to plain Windows
+  behavior, so a fresh install now starts with Windows. You can still turn it off in Quick settings or the tray.
+  Updates keep your current choice.
+
+### Tests
+- Automated checks that a fresh install is detected, starts with Windows by default and leaves the top row for the
+  automatic step.
+
 ## [3.0.0] - 2026-12-06
 
 ### Changed

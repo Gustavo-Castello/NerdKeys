@@ -97,6 +97,7 @@ public class AppConfig
         {
             // Gera um arquivo de exemplo com os mapeamentos mais úteis para o Magic Keyboard no Windows.
             options = CreateDefaultOptions();
+            IsFirstRun = true;
             try { Save(options); } catch { /* sem permissão de escrita: segue com defaults em memória */ }
             return options;
         }
@@ -122,6 +123,12 @@ public class AppConfig
 
         return options;
     }
+
+    /// <summary>
+    /// true quando o <see cref="Load"/> não achou configuração nenhuma e criou a padrão:
+    /// é a primeira vez que o app abre neste usuário (instalação nova).
+    /// </summary>
+    public bool IsFirstRun { get; private set; }
 
     /// <summary>
     /// Preenchido pelo <see cref="Load"/> quando o arquivo estava corrompido: caminho da
@@ -270,7 +277,8 @@ public class AppConfig
         return new KeyMapperOptions
         {
             StartMinimized = true,
-            StartWithWindows = false,
+            // Instalação nova já sai pronta: abre com o Windows (o teclado não funciona sem o app).
+            StartWithWindows = true,
             LogKeyEvents = false,
             Maps = maps
         };

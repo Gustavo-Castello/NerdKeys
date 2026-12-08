@@ -79,7 +79,13 @@ Check("rótulo Delete-frente nomeado", SpecialKeys.Describe(NativeMethods.VK_DEL
 
 // ---------- Default options trazem fn+Delete ----------
 var tmpCfg = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mkm_defcheck_" + Guid.NewGuid().ToString("N") + ".json");
-var defOpts = new AppConfig(tmpCfg).Load();
+var defIo = new AppConfig(tmpCfg);
+var defOpts = defIo.Load();
+Check("instalação nova é reconhecida como primeira abertura", defIo.IsFirstRun);
+Check("instalação nova abre com o Windows por padrão", defOpts.StartWithWindows);
+Check("instalação nova ainda não marcou a fileira superior (aplica quando o fn chegar)", !defOpts.TopRowApplied);
+var secondIo = new AppConfig(tmpCfg); secondIo.Load();
+Check("segunda abertura não é primeira abertura", !secondIo.IsFirstRun);
 Check("opções padrão incluem fn+Delete (Backspace, com fn, SendKey)",
     defOpts.Maps.Exists(m => m.VirtualKey == NativeMethods.VK_BACK && m.Fn == FnMode.WithFn
         && m.Action == ActionType.SendKey && m.Argument == NativeMethods.VK_DELETE.ToString()));

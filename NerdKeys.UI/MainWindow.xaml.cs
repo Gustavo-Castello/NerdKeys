@@ -144,6 +144,14 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Mostra de novo os mapeamentos (o app mudou a lista por fora, ex.: ativação automática).</summary>
+    public void ReloadMaps()
+    {
+        bool before = _ready; _ready = false;   // só recarrega a tela; quem mudou já salvou
+        RefreshMaps();
+        _ready = before;
+    }
+
     private void RefreshMaps()
     {
         _workingMaps.Clear();
