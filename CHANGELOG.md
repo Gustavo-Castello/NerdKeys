@@ -12,6 +12,10 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
   and tries again (up to 5 times) until the Mac layout is really on. A manual switch (Win+Space, Alt+Shift) in
   between still wins.
 
+### Changed
+- The brightness indicator now has the same size, position and colors as the Windows volume indicator
+  (192×48, 13 px above the taskbar) and shows the brightness number on the right, like the volume one.
+
 ## [3.4.0] - 2026-12-08
 
 ### Fixed
