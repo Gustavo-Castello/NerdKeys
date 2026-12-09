@@ -41,9 +41,6 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     private volatile string _setting = Auto;
     private bool? _lastWasApple;
     private bool _pending;           // trocou de teclado e ainda falta aplicar o layout
-    private IntPtr _expectHkl;       // layout pedido na última troca, conferido na tecla seguinte
-    private int _retries;            // novas tentativas desde a última troca de teclado
-    private bool _failLogged;        // já registrou no log uma falha ao pedir a troca
     private IntPtr _pendingFrom;     // layout em uso quando a troca começou
     private IntPtr _otherHkl;        // layout que estava em uso no outro teclado
     private IntPtr _appleHkl;        // layout resolvido para o Magic Keyboard
@@ -181,30 +178,18 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
             or VK_CONTROL or 0xA2 or 0xA3
             || KeyDown(VK_LWIN) || KeyDown(VK_RWIN) || KeyDown(VK_MENU);
 
-        // Win/Alt/Ctrl podem ser uma troca manual (Win+Espaço, Alt+Shift): a conferência
-        // da troca automática deixa de valer, para não desfazer a escolha da pessoa.
-        if (shortcut && kb.VKey is not (VK_SHIFT or 0xA0 or 0xA1)) _expectHkl = IntPtr.Zero;
-
         if (_lastWasApple != apple)
         {
             _lastWasApple = apple;
             _pending = true;
-            _retries = 0;
-            _expectHkl = IntPtr.Zero;
             ForegroundTarget(out _pendingFrom);
         }
         else if (!_pending)
         {
-            // A troca anterior não pegou (logo depois de ligar o PC o app em primeiro plano
-            // às vezes ignora o pedido): tenta de novo nesta tecla.
-            if (!(apple && !shortcut && SwitchDidNotTake()))
-            {
-                // Mesmo teclado de antes: no outro teclado, acompanha o layout em uso (inclusive
-                // uma troca manual com Win+Espaço), para voltar a ele da próxima vez.
-                if (!apple) RememberOtherLayout();
-                return;
-            }
-            ForegroundTarget(out _pendingFrom);
+            // Mesmo teclado de antes: no outro teclado, acompanha o layout em uso (inclusive
+            // uma troca manual com Win+Espaço), para voltar a ele da próxima vez.
+            if (!apple) RememberOtherLayout();
+            return;
         }
 
         // A troca só vale na primeira tecla que digita. Win+Espaço, Alt+Shift, Ctrl, Shift
@@ -214,29 +199,7 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         _pending = false;
         ForegroundTarget(out IntPtr now);
         bool manual = _pendingFrom != IntPtr.Zero && now != IntPtr.Zero && !SameHkl(now, _pendingFrom);
-        if (!OnKeyboardChanged(apple, kb.MakeCode, (kb.Flags & RI_KEY_E0) != 0, manual))
-        {
-            // O pedido não foi entregue (sem janela em primeiro plano ou janela de outro
-            // nível, como uma de administrador): tenta de novo na próxima tecla.
-            _pending = true;
-            _pendingFrom = now;
-        }
-    }
-
-    /// <summary>
-    /// Confere, na tecla seguinte a uma troca automática, se o layout pedido está mesmo
-    /// em uso. Se não estiver (e a pessoa não trocou à mão), pede de novo, até 3 vezes.
-    /// </summary>
-    private bool SwitchDidNotTake()
-    {
-        IntPtr expected = _expectHkl;
-        if (expected == IntPtr.Zero) return false;
-        _expectHkl = IntPtr.Zero;
-        ForegroundTarget(out IntPtr current);
-        if (current == IntPtr.Zero || SameHkl(current, expected) || _retries >= 3) return false;
-        _retries++;
-        CrashLog.Info("layout", $"troca não pegou (em uso {current.ToInt64() & 0xFFFFFFFFL:X8}); tentando de novo");
-        return true;
+        OnKeyboardChanged(apple, kb.MakeCode, (kb.Flags & RI_KEY_E0) != 0, manual);
     }
 
     /// <summary>Guarda o layout em uso no outro teclado (se não for o do Magic Keyboard).</summary>
@@ -253,19 +216,18 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
 
     // ------------------------------------------------------------------ troca
 
-    /// <summary>Aplica o layout do teclado em uso. Falso se o pedido não pôde ser entregue.</summary>
-    private bool OnKeyboardChanged(bool apple, ushort scan, bool e0, bool manual)
+    private void OnKeyboardChanged(bool apple, ushort scan, bool e0, bool manual)
     {
         string setting = _setting;
         if (setting == Off)
         {
             if (_appleHklFor != Off) { _appleHklFor = Off; _appleHkl = IntPtr.Zero; RemoveUnusedAdded(null, null); }
-            return true;
+            return;
         }
 
         IntPtr target = ForegroundTarget(out IntPtr current);
         IntPtr appleHkl = ResolveAppleLayout(setting);
-        if (appleHkl == IntPtr.Zero) return true;
+        if (appleHkl == IntPtr.Zero) return;
 
         // Saindo do outro teclado: guarda o layout dele (o que estava em uso, se não
         // for o do Magic Keyboard). Assim uma troca manual no outro teclado vale da
@@ -277,21 +239,16 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         {
             if (!apple && !SameHkl(current, appleHkl)) _otherHkl = current;
             CrashLog.Info("layout", $"troca manual respeitada ({(apple ? "Magic Keyboard" : "outro teclado")})");
-            return true;
+            return;
         }
 
         // Sempre aplica o layout do teclado em uso, mesmo depois de uma troca manual
         // (Win+Espaço): a escolha manual vale até a próxima troca de teclado.
         IntPtr wanted = apple ? appleHkl : OtherLayout(appleHkl);
-        if (wanted == IntPtr.Zero || SameHkl(current, wanted)) return true;
-        bool ok = RequestLayout(target, wanted, out int error);
-        if (ok || !_failLogged)
-            CrashLog.Info("layout", $"{(apple ? "Magic Keyboard" : "outro teclado")}: {current.ToInt64() & 0xFFFFFFFFL:X8} -> {wanted.ToInt64() & 0xFFFFFFFFL:X8} ({(ok ? "ok" : $"falhou, erro {error}; tenta de novo na próxima tecla")})");
-        _failLogged = !ok;
-        if (!ok) return false;
-        _expectHkl = wanted;
-        RetypeFirstKey(current, wanted, scan, e0);
-        return true;
+        if (wanted == IntPtr.Zero || SameHkl(current, wanted)) return;
+        bool ok = RequestLayout(target, wanted);
+        CrashLog.Info("layout", $"{(apple ? "Magic Keyboard" : "outro teclado")}: {current.ToInt64() & 0xFFFFFFFFL:X8} -> {wanted.ToInt64() & 0xFFFFFFFFL:X8} ({(ok ? "ok" : "falhou")})");
+        if (ok) RetypeFirstKey(current, wanted, scan, e0);
     }
 
     /// <summary>
@@ -489,15 +446,10 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         return fg;
     }
 
-    private static bool RequestLayout(IntPtr target, IntPtr hkl, out int error)
+    private static bool RequestLayout(IntPtr target, IntPtr hkl)
     {
-        error = 0;
         if (target == IntPtr.Zero) return false;
-        if (PostMessage(target, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl)) return true;
-        error = Marshal.GetLastWin32Error();
-        // Plano B: a janela principal do app em primeiro plano.
-        IntPtr fg = GetForegroundWindow();
-        return fg != IntPtr.Zero && fg != target && PostMessage(fg, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);
+        return PostMessage(target, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);
     }
 
     /// <summary>
@@ -984,7 +936,7 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     [DllImport("user32.dll")] private static extern bool TranslateMessage(ref MSG msg);
     [DllImport("user32.dll")] private static extern IntPtr DispatchMessage(ref MSG msg);
     [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint threadId, uint msg, IntPtr wParam, IntPtr lParam);
-    [DllImport("user32.dll", SetLastError = true)] private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
 
