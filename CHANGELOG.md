@@ -4,6 +4,17 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.4.1] - 2026-12-09
+
+### Fixed
+- Right after Windows starts, typing on the Magic Keyboard could stay on the Windows layout until you typed on
+  another keyboard. If the switch request does not reach the app in front, NerdKeys now tries again on the next
+  key, and if the layout did not actually change it asks again (up to 3 times).
+
+### Changed
+- The brightness indicator now has the same size, position and colors as the Windows volume indicator
+  (192×48, 13 px above the taskbar) and shows the brightness number on the right, like the volume one.
+
 ## [3.4.0] - 2026-12-08
 
 ### Fixed
