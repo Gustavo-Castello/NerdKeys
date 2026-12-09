@@ -4,6 +4,14 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.4.1] - 2026-12-09
+
+### Fixed
+- Right after Windows starts, typing on the Magic Keyboard could stay on the Windows layout until you used the
+  other keyboard. The first switch can fail when no window is in front yet; NerdKeys now checks on the next key
+  and tries again (up to 5 times) until the Mac layout is really on. A manual switch (Win+Space, Alt+Shift) in
+  between still wins.
+
 ## [3.4.0] - 2026-12-08
 
 ### Fixed

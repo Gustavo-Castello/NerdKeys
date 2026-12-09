@@ -46,6 +46,11 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     private IntPtr _appleHkl;        // layout resolvido para o Magic Keyboard
     private string? _appleHklFor;    // para qual valor da opção o _appleHkl foi resolvido
     private string? _installTriedFor; // tenta instalar uma vez por escolha
+    private IntPtr _awaiting;        // layout pedido que o app da frente ainda não mostrou
+    private int _attempts;           // pedidos feitos para o _awaiting
+
+    /// <summary>Quantas vezes tenta aplicar o layout antes de desistir (até a próxima troca de teclado).</summary>
+    public const int MaxAttempts = 5;
 
     /// <summary>
     /// Opção do usuário: <see cref="Auto"/>, <see cref="Off"/> ou um layout no formato
@@ -182,7 +187,16 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         {
             _lastWasApple = apple;
             _pending = true;
+            _awaiting = IntPtr.Zero;
             ForegroundTarget(out _pendingFrom);
+        }
+        else if (!_pending && _awaiting != IntPtr.Zero)
+        {
+            // O último pedido de troca ainda não pegou (ex.: logo depois de ligar o
+            // Windows não há janela em primeiro plano, ou a janela recusou a mensagem).
+            // Tenta de novo na próxima tecla que digita, até confirmar.
+            ConfirmOrRetry(apple, kb);
+            return;
         }
         else if (!_pending)
         {
@@ -246,9 +260,50 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         // (Win+Espaço): a escolha manual vale até a próxima troca de teclado.
         IntPtr wanted = apple ? appleHkl : OtherLayout(appleHkl);
         if (wanted == IntPtr.Zero || SameHkl(current, wanted)) return;
-        bool ok = RequestLayout(target, wanted);
-        CrashLog.Info("layout", $"{(apple ? "Magic Keyboard" : "outro teclado")}: {current.ToInt64() & 0xFFFFFFFFL:X8} -> {wanted.ToInt64() & 0xFFFFFFFFL:X8} ({(ok ? "ok" : "falhou")})");
+        _awaiting = wanted;
+        _attempts = 0;
+        Apply(apple, target, current, wanted, scan, e0);
+    }
+
+    private void Apply(bool apple, IntPtr target, IntPtr current, IntPtr wanted, ushort scan, bool e0)
+    {
+        _attempts++;
+        bool ok = RequestLayout(target, out int error, wanted);
+        string retry = _attempts > 1 ? $", tentativa {_attempts}" : "";
+        CrashLog.Info("layout", $"{(apple ? "Magic Keyboard" : "outro teclado")}: {current.ToInt64() & 0xFFFFFFFFL:X8} -> {wanted.ToInt64() & 0xFFFFFFFFL:X8} ({(ok ? "ok" : $"falhou, erro {error}")}{retry})");
         if (ok) RetypeFirstKey(current, wanted, scan, e0);
+        if (!ok && _attempts >= MaxAttempts) _awaiting = IntPtr.Zero;
+    }
+
+    /// <summary>
+    /// Mesmo teclado de antes com um pedido de troca ainda não confirmado: se o app da
+    /// frente já está no layout pedido, confirma; senão pede de novo (até
+    /// <see cref="MaxAttempts"/> vezes). Atalho de troca (Win, Alt, Ctrl) nesse meio
+    /// tempo é escolha da pessoa e encerra as tentativas.
+    /// </summary>
+    private void ConfirmOrRetry(bool apple, RAWKEYBOARD kb)
+    {
+        if (kb.VKey is VK_LWIN or VK_RWIN or VK_MENU or 0xA4 or 0xA5 or VK_CONTROL or 0xA2 or 0xA3
+            || KeyDown(VK_LWIN) || KeyDown(VK_RWIN) || KeyDown(VK_MENU) || KeyDown(VK_CONTROL))
+        {
+            _awaiting = IntPtr.Zero;
+            return;
+        }
+        if (kb.VKey is VK_SHIFT or 0xA0 or 0xA1) return; // espera a tecla que digita
+
+        IntPtr target = ForegroundTarget(out IntPtr current);
+        if (current != IntPtr.Zero && SameHkl(current, _awaiting))
+        {
+            _awaiting = IntPtr.Zero; // pegou
+            return;
+        }
+        if (_attempts >= MaxAttempts || FindLoaded(_awaiting) == IntPtr.Zero)
+        {
+            CrashLog.Info("layout", $"desisti de trocar para {_awaiting.ToInt64() & 0xFFFFFFFFL:X8} depois de {_attempts} tentativas");
+            _awaiting = IntPtr.Zero;
+            return;
+        }
+        Apply(apple, target, current, _awaiting, kb.MakeCode, (kb.Flags & RI_KEY_E0) != 0);
     }
 
     /// <summary>
@@ -446,10 +501,16 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         return fg;
     }
 
-    private static bool RequestLayout(IntPtr target, IntPtr hkl)
+    private static bool RequestLayout(IntPtr target, out int error, IntPtr hkl)
     {
-        if (target == IntPtr.Zero) return false;
-        return PostMessage(target, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl);
+        error = 0;
+        if (target == IntPtr.Zero) { error = -1; return false; } // nenhuma janela em primeiro plano
+        if (PostMessage(target, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl)) return true;
+        error = Marshal.GetLastWin32Error();
+        // A janela com o foco recusou: tenta a janela de primeiro plano dela.
+        IntPtr fg = GetForegroundWindow();
+        if (fg != IntPtr.Zero && fg != target && PostMessage(fg, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, hkl)) return true;
+        return false;
     }
 
     /// <summary>
@@ -936,7 +997,7 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     [DllImport("user32.dll")] private static extern bool TranslateMessage(ref MSG msg);
     [DllImport("user32.dll")] private static extern IntPtr DispatchMessage(ref MSG msg);
     [DllImport("user32.dll")] private static extern bool PostThreadMessage(uint threadId, uint msg, IntPtr wParam, IntPtr lParam);
-    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
 
