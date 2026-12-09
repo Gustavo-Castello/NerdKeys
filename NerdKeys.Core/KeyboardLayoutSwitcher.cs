@@ -115,6 +115,15 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
             };
             if (!RegisterRawInputDevices(rid, 1, (uint)Marshal.SizeOf<RAWINPUTDEVICE>()))
                 CrashLog.Info("layout", $"RegisterRawInputDevices falhou ({Marshal.GetLastWin32Error()})");
+
+            // Avisos de bloquear/desbloquear: na tela de bloqueio o Windows volta ao layout
+            // padrão e as teclas digitadas lá (senha/PIN) não chegam aqui.
+            try
+            {
+                if (!WTSRegisterSessionNotification(_hwnd, NOTIFY_FOR_THIS_SESSION))
+                    CrashLog.Info("layout", $"WTSRegisterSessionNotification falhou ({Marshal.GetLastWin32Error()})");
+            }
+            catch (Exception ex) { CrashLog.Info("layout", $"WTSRegisterSessionNotification indisponível: {ex.Message}"); }
         }
         catch (Exception ex)
         {
@@ -132,6 +141,7 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
             DispatchMessage(ref msg);
         }
 
+        try { WTSUnRegisterSessionNotification(_hwnd); } catch { }
         try { DestroyWindow(_hwnd); } catch { }
         _hwnd = IntPtr.Zero;
     }
@@ -142,6 +152,9 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         {
             if (msg == WM_INPUT) OnRawInput(lParam);
             else if (msg == WM_INPUT_DEVICE_CHANGE) _isApple.Remove(lParam); // handle pode ser reaproveitado
+            else if (msg == WM_WTSSESSION_CHANGE && wParam.ToInt64() is WTS_SESSION_UNLOCK or WTS_SESSION_LOGON
+                     or WTS_CONSOLE_CONNECT or WTS_REMOTE_CONNECT)
+                ForgetKeyboard();
         }
         catch (Exception ex)
         {
@@ -214,6 +227,20 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         ForegroundTarget(out IntPtr now);
         bool manual = _pendingFrom != IntPtr.Zero && now != IntPtr.Zero && !SameHkl(now, _pendingFrom);
         OnKeyboardChanged(apple, kb.MakeCode, (kb.Flags & RI_KEY_E0) != 0, manual);
+    }
+
+    /// <summary>
+    /// Depois de desbloquear (ou voltar à sessão), o Windows pode ter voltado ao layout
+    /// padrão sem que nenhuma tecla tenha passado por aqui. Esquece qual teclado foi o
+    /// último, para a próxima tecla valer como a primeira depois de ligar: no Magic
+    /// Keyboard aplica de novo o layout do Mac.
+    /// </summary>
+    private void ForgetKeyboard()
+    {
+        _lastWasApple = null;
+        _pending = false;
+        _awaiting = IntPtr.Zero;
+        CrashLog.Info("layout", "sessão desbloqueada: a próxima tecla escolhe o layout de novo");
     }
 
     /// <summary>Guarda o layout em uso no outro teclado (se não for o do Magic Keyboard).</summary>
@@ -889,7 +916,11 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
 
     // ------------------------------------------------------------------ Win32
 
-    private const uint WM_QUIT = 0x0012, WM_INPUT = 0x00FF, WM_INPUT_DEVICE_CHANGE = 0x00FE;
+    private const uint WM_QUIT = 0x0012, WM_INPUT = 0x00FF, WM_INPUT_DEVICE_CHANGE = 0x00FE, WM_WTSSESSION_CHANGE = 0x02B1;
+    private const long WTS_CONSOLE_CONNECT = 0x1, WTS_REMOTE_CONNECT = 0x3, WTS_SESSION_LOGON = 0x5, WTS_SESSION_UNLOCK = 0x8;
+    private const uint NOTIFY_FOR_THIS_SESSION = 0;
+    [DllImport("wtsapi32.dll", SetLastError = true)] private static extern bool WTSRegisterSessionNotification(IntPtr hwnd, uint flags);
+    [DllImport("wtsapi32.dll")] private static extern bool WTSUnRegisterSessionNotification(IntPtr hwnd);
     private const uint WM_INPUTLANGCHANGEREQUEST = 0x0050;
     private const uint RIDEV_INPUTSINK = 0x00000100, RIDEV_DEVNOTIFY = 0x00002000;
     private const uint RID_INPUT = 0x10000003, RIDI_DEVICENAME = 0x20000007;

@@ -4,6 +4,13 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.4.2] - 2026-12-09
+
+### Fixed
+- After locking the PC and coming back on the Magic Keyboard, typing stayed on the Windows layout until you pressed
+  Win+Space or typed on the other keyboard. NerdKeys now listens for the unlock and applies the Mac layout again on
+  the first key.
+
 ## [3.4.1] - 2026-12-09
 
 ### Fixed
