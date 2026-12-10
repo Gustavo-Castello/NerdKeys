@@ -335,7 +335,7 @@ try {
     Remove-Item (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'MacKeyMapper.lnk') -Force -ErrorAction SilentlyContinue
     Remove-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MacKeyMapper' -Recurse -Force -ErrorAction SilentlyContinue
     if ($null -ne (Get-ItemProperty $legacyRun -Name 'MacKeyMapper' -ErrorAction SilentlyContinue)) {
-        New-ItemProperty $legacyRun -Name 'NerdKeys' -Value "`"$exe`"" -PropertyType String -Force | Out-Null
+        New-ItemProperty $legacyRun -Name 'NerdKeys' -Value "`"$exe`" --startup" -PropertyType String -Force | Out-Null
         Remove-ItemProperty $legacyRun -Name 'MacKeyMapper' -ErrorAction SilentlyContinue
     }
     if (Test-Path $legacyDir) { Remove-Item $legacyDir -Recurse -Force -ErrorAction SilentlyContinue }
@@ -432,6 +432,19 @@ try {
 # --- 6. Registra a tarefa de auto-reaplicacao (SYSTEM, sob demanda) ------
 Step (L 's.task')
 & $regTask -ScriptPath (Join-Path $toolsDir 'patch-fn-lock.ps1')
+# Abre o app logo ao entrar no Windows: a chave Run atrasa ate ~2 min e, nesse
+# tempo, o Magic Keyboard digitava no layout padrao. O app fecha sozinho se
+# "Iniciar com o Windows" estiver desligado.
+try {
+    $startAction    = New-ScheduledTaskAction -Execute $exe -Argument '--startup'
+    $startTrigger   = New-ScheduledTaskTrigger -AtLogOn
+    $startPrincipal = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited
+    $startSettings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+                        -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 4
+    Register-ScheduledTask -TaskName 'Startup' -TaskPath '\NerdKeys\' -Action $startAction `
+        -Trigger $startTrigger -Principal $startPrincipal -Settings $startSettings `
+        -Description 'NerdKeys: abre o app ao entrar no Windows, sem o atraso da inicializacao.' -Force | Out-Null
+} catch { Warn "Startup task: $_" }
 Ok (L 'ok.task')
 
 # --- 7. Cabo so carrega (fn tambem com o cabo ligado) --------------------

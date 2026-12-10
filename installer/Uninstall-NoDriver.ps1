@@ -31,6 +31,7 @@ if (Test-Path $layoutsScript) { try { & $layoutsScript -Uninstall } catch { } }
 # tarefa agendada, atalho, entrada em "Aplicativos instalados" e "Iniciar com o Windows".
 foreach ($n in 'NerdKeys', 'MacKeyMapper') {
     Unregister-ScheduledTask -TaskName 'AutoPatchFn' -TaskPath "\$n\" -Confirm:$false -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName 'Startup' -TaskPath "\$n\" -Confirm:$false -ErrorAction SilentlyContinue
     try { $ts = New-Object -ComObject Schedule.Service; $ts.Connect(); $ts.GetFolder('\').DeleteFolder($n, 0) } catch { }
     Remove-Item (Join-Path ([Environment]::GetFolderPath('CommonPrograms')) "$n.lnk") -Force -ErrorAction SilentlyContinue
     Remove-Item "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$n" -Recurse -Force -ErrorAction SilentlyContinue

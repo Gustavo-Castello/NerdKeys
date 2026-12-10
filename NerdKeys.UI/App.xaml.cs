@@ -65,9 +65,13 @@ public partial class App : System.Windows.Application
         // ---------- Uma cópia só ----------
         // Duas cópias = dois hooks = cada tecla mapeada dispara duas vezes. A segunda
         // cópia pede à primeira para abrir a janela e sai antes de instalar qualquer hook.
+        bool atStartup = StartupRegistrar.LaunchedAtStartup(Environment.GetCommandLineArgs());
         _instance = SingleInstance.Acquire();
         if (!_instance.IsFirst)
         {
+            // Aberto pela inicialização (tarefa de logon + chave Run): a outra cópia já
+            // está rodando, então sai sem abrir janela nenhuma.
+            if (atStartup) { _instance.Dispose(); Environment.Exit(0); }
             if (!_instance.SignalFirst())
                 System.Windows.MessageBox.Show(Loc.T("msg.alreadyRunning"), "NerdKeys",
                     MessageBoxButton.OK, MessageBoxImage.Information);
@@ -77,6 +81,14 @@ public partial class App : System.Windows.Application
 
         // Quem vem do MacKeyMapper: "Iniciar com o Windows" passa a abrir o NerdKeys.
         LegacyMigration.MigrateStartup();
+        StartupRegistrar.AddStartupArg();
+
+        // A tarefa de logon abre o app sempre; "Iniciar com o Windows" desligado = fecha.
+        if (atStartup && !_config.IsFirstRun && !StartupRegistrar.IsEnabled())
+        {
+            _instance.Dispose();
+            Environment.Exit(0);
+        }
 
         // Instalação nova: já deixa abrindo com o Windows, senão o teclado para de
         // funcionar no próximo reinício até alguém abrir o app na mão.

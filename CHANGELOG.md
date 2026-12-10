@@ -4,6 +4,14 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.4.3] - 2026-12-10
+
+### Fixed
+- Right after turning the PC on, the Magic Keyboard typed on the Windows layout for up to 2 minutes: Windows holds
+  back startup apps for a while after you sign in, and NerdKeys was not running yet. The Setup now adds a "when you
+  sign in" task that opens NerdKeys right away. Turning off **Start with Windows** still works (the app closes at
+  once when the task opens it).
+
 ## [3.4.2] - 2026-12-09
 
 ### Fixed
