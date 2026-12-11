@@ -191,13 +191,6 @@ public class KeyMapperOptions
     [JsonProperty("appleFullMode")]
     public bool AppleFullMode { get; set; } = false;
 
-    /// <summary>
-    /// Mostra um ícone extra na bandeja com a carga da bateria do teclado
-    /// (porcentagem via Bluetooth; "carregando" quando está no cabo). Ligado por padrão.
-    /// </summary>
-    [JsonProperty("showBatteryTrayIcon")]
-    public bool ShowBatteryTrayIcon { get; set; } = true;
-
     /// <summary>Procura versões novas no GitHub Releases (ao abrir e 1x por dia).</summary>
     [JsonProperty("checkForUpdates")]
     public bool CheckForUpdates { get; set; } = true;

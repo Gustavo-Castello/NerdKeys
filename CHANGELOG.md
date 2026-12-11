@@ -4,6 +4,22 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.5.0] - 2026-12-11
+
+### Changed
+- **Mac actions only for the Apple keyboard.** With no Apple keyboard connected, NerdKeys leaves every key alone:
+  F1 … F12 are plain function keys again, ⌘/⌥ shortcuts and the brightness indicator are off, and the tray says
+  it is waiting for the Apple keyboard. With both keyboards connected, keys typed on the other keyboard also pass
+  through untouched. Windows tells apps which keyboard a key came from only after the key has been handled, so
+  right after switching from the Magic Keyboard, F-keys on the other keyboard can still get the Mac action until
+  you type any letter there.
+- **Tray icon in gray**: a ⌘ keycap in light gray on a dark taskbar and dark gray on a light one, following the
+  Windows mode, instead of the blue app icon.
+
+### Removed
+- The separate battery icon in the tray (and its switch and menu item). The charge is still shown in the app
+  header.
+
 ## [3.4.3] - 2026-12-10
 
 ### Fixed

@@ -65,7 +65,7 @@ Each step lists the expected result.
 With charge-only mode on, the keyboard never connects over USB: the percentage and the charging state both
 come from the Bluetooth battery report. Check that they follow the cable:
 
-10. Cable unplugged. → The tray battery icon and the app header show the percentage, with no bolt. Compare it with
+10. Cable unplugged. → The app header shows the percentage, with no bolt. Compare it with
     the percentage shown in **Settings → Bluetooth & devices** (they should match within a few percent).
 11. Plug in the USB-C cable. → Within about 3 seconds the bolt appears ("charging", or "on cable, fully charged"
     at 100%). fn still works, and Device Manager shows no new USB keyboard.

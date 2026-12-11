@@ -196,13 +196,6 @@ var fullIo = new AppConfig(fullCfg); fullIo.Save(fullOpts);
 Check("AppleFullMode sobrevive ao round-trip", fullIo.Load().AppleFullMode);
 try { System.IO.File.Delete(fullCfg); } catch { }
 
-Check("ícone de bateria vem ligado por padrão", new KeyMapperOptions().ShowBatteryTrayIcon);
-var batOpts = new KeyMapperOptions { ShowBatteryTrayIcon = false };
-var batCfg = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mkm_bat_" + Guid.NewGuid().ToString("N") + ".json");
-var batIo = new AppConfig(batCfg); batIo.Save(batOpts);
-Check("ShowBatteryTrayIcon sobrevive ao round-trip", !batIo.Load().ShowBatteryTrayIcon);
-try { System.IO.File.Delete(batCfg); } catch { }
-
 // BatteryStatus: semântica dos campos
 Check("BatteryStatus.None é ausente e sem carga", !BatteryStatus.None.Present && BatteryStatus.None.Percent is null && !BatteryStatus.None.Charging);
 var bs = new BatteryStatus(true, 87, true);

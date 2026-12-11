@@ -26,7 +26,6 @@ public partial class App : System.Windows.Application
     private ToolStripMenuItem? _miStartup;
     private ToolStripMenuItem? _miApple;
     private ToolStripMenuItem? _miAppleFull;
-    private ToolStripMenuItem? _miBattery;
     private ToolStripMenuItem? _miPatch;
     private ToolStripMenuItem? _miCable;
     private bool _cableBusy;
@@ -35,7 +34,6 @@ public partial class App : System.Windows.Application
     private System.Windows.Forms.Timer? _updateTimer;
     private UpdateInfo? _pendingUpdate;
     private bool _updating;
-    private BatteryTrayIcon? _battery;
     private AppleKeyboardWatcher? _appleWatcher;
     private KeyboardLayoutSwitcher? _layoutSwitcher;
     private bool _autoPatching;
@@ -110,6 +108,10 @@ public partial class App : System.Windows.Application
             AppleFullMode = _options.AppleFullMode,
             OptionTypesSymbols = KeyboardLayoutSwitcher.IsMacLayoutInForeground,
             ForegroundLanguage = KeyboardLayoutSwitcher.ForegroundLanguage,
+            // Ações do Mac só com o teclado Apple conectado e em uso. Sem o vigia do Raw
+            // Input (ainda abrindo ou falhou), mantém o comportamento de antes.
+            AppleKeysActive = () => _layoutSwitcher is not { IsRunning: true } s || s.AppleKeysActive,
+            AppleKeySeen = () => _layoutSwitcher?.MarkAppleKey(),
         };
 
         // ---------- Inicia o hook de teclado ----------
@@ -183,10 +185,6 @@ public partial class App : System.Windows.Application
         };
         menu.Items.Add(_miAppleFull);
 
-        _miBattery = new ToolStripMenuItem(Loc.T("tray.battery")) { CheckOnClick = true };
-        _miBattery.Click += (_, _) => SetBatteryIconVisible(_miBattery.Checked);
-        menu.Items.Add(_miBattery);
-
         _miPatch = new ToolStripMenuItem(Loc.T("tray.patch"))
         {
             ToolTipText = Loc.T("tray.patch.tip"),
@@ -257,19 +255,8 @@ public partial class App : System.Windows.Application
         MonitorBrightness.BrightnessChanged += valor =>
             Dispatcher.BeginInvoke(() => (_brightnessOsd ??= new BrightnessOsd()).ShowValue(valor));
 
-        // Ícone de bateria do teclado (opcional).
-        if (_options.ShowBatteryTrayIcon) CreateBatteryIcon();
-
         // Não encerra o app quando a janela principal fecha; a bandeja mantém o processo vivo.
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
-    }
-
-    private void CreateBatteryIcon()
-    {
-        if (_battery != null) return;
-        _battery = new BatteryTrayIcon(Dispatcher);
-        _battery.OpenRequested += ShowMainWindow;
-        _battery.HideRequested += () => SetBatteryIconVisible(false);
     }
 
     /// <summary>Layout do Magic Keyboard ("auto", "off" ou "LLLL:KKKKKKKK"): aplica e salva.</summary>
@@ -278,16 +265,6 @@ public partial class App : System.Windows.Application
         _options.AppleKeyboardLayout = setting;
         if (_layoutSwitcher != null) _layoutSwitcher.Setting = setting;
         try { _config.Save(_options); } catch { /* segue em memória */ }
-    }
-
-    /// <summary>Mostra/esconde o ícone de bateria e salva a preferência.</summary>
-    public void SetBatteryIconVisible(bool show)
-    {
-        if (show) CreateBatteryIcon();
-        else { _battery?.Dispose(); _battery = null; }
-        _options.ShowBatteryTrayIcon = show;
-        try { _config.Save(_options); } catch { /* segue em memória */ }
-        if (_miBattery != null) _miBattery.Checked = show;
     }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -329,7 +306,9 @@ public partial class App : System.Windows.Application
         try
         {
             _layoutSwitcher = new KeyboardLayoutSwitcher { Setting = _options.AppleKeyboardLayout };
+            _layoutSwitcher.ApplePresenceChanged += _ => Dispatcher.BeginInvoke(new Action(RefreshTrayMenu));
             _layoutSwitcher.Start();
+            RefreshTrayMenu();
         }
         catch (Exception ex) { CrashLog.Write(ex, "layout"); }
 
@@ -751,24 +730,30 @@ public partial class App : System.Windows.Application
     {
         bool ativo = _hookEnabled && _hookStartError == null;
         string fn = FnDescriptorPatch.IsApplied() ? Loc.T("tray.status.fnOn") : Loc.T("tray.status.fnOff");
-        string estado = ativo ? Loc.T("tray.status.active") : Loc.T("tray.status.paused");
+        bool semTeclado = _layoutSwitcher is { IsRunning: true, ApplePresent: false };
+        string estado = !ativo ? Loc.T("tray.status.paused")
+            : semTeclado ? Loc.T("tray.status.noKeyboard")
+            : Loc.T("tray.status.active");
 
         if (_miStatus != null) _miStatus.Text = $"{Loc.T("tray.status.app")} — {estado} · {fn}";
         if (_miToggle != null) _miToggle.Text = ativo ? Loc.T("tray.pause") : Loc.T("tray.resume");
         if (_miStartup != null) _miStartup.Checked = StartupRegistrar.IsEnabled();
         if (_miApple != null) _miApple.Checked = _hook.AppleEditingShortcuts;
         if (_miAppleFull != null) _miAppleFull.Checked = _hook.AppleFullMode;
-        if (_miBattery != null) _miBattery.Checked = _battery != null;
         if (_miCable != null) _miCable.Checked = CableChargeOnly.IsEnabled();
         _tray.Text = $"NerdKeys ({estado})";
     }
 
-    /// <summary>Ícone da bandeja no tamanho certo para a escala da tela.</summary>
+    /// <summary>
+    /// Ícone da bandeja no tamanho certo para a escala da tela: ⌘ cinza claro na barra
+    /// escura e cinza escuro na barra clara, como os ícones do próprio Windows.
+    /// </summary>
     private static Icon? LoadTrayIcon()
     {
         try
         {
-            var info = GetResourceStream(new Uri("pack://application:,,,/Assets/NerdKeys.ico"));
+            string file = Theme.TaskbarIsLight() ? "TrayLight.ico" : "TrayDark.ico";
+            var info = GetResourceStream(new Uri("pack://application:,,,/Assets/" + file));
             if (info == null) return null;
             using var stream = info.Stream;
             return new Icon(stream, SystemInformation.SmallIconSize);
@@ -812,7 +797,13 @@ public partial class App : System.Windows.Application
     private void OnUserPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
     {
         if (e.Category != Microsoft.Win32.UserPreferenceCategory.General) return;
-        Dispatcher.BeginInvoke(new Action(() => Theme.Apply(_options.Theme)));
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            Theme.Apply(_options.Theme);
+            // A barra de tarefas mudou de claro para escuro (ou o contrário): troca o ícone.
+            var icon = LoadTrayIcon();
+            if (icon != null) _tray.Icon = icon; // o anterior pode ser compartilhado: não descarta
+        }));
     }
 
     private void ExitApplication()
@@ -827,7 +818,6 @@ public partial class App : System.Windows.Application
         try { _appleWatcher?.Dispose(); } catch { /* ignora */ }
         try { _layoutSwitcher?.Dispose(); } catch { /* ignora */ }
         try { _updateTimer?.Dispose(); } catch { /* ignora */ }
-        try { _battery?.Dispose(); } catch { /* ignora */ }
         try { _tray.Visible = false; _tray.Dispose(); } catch { /* ignora */ }
         try { _hook.Dispose(); } catch { /* ignora */ }
         try { Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; } catch { /* ignora */ }

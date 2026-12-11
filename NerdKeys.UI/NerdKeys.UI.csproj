@@ -16,6 +16,8 @@
   <ItemGroup>
     <Resource Include="Assets\NerdKeys.ico" />
     <Resource Include="Assets\NerdKeys.png" />
+    <Resource Include="Assets\TrayDark.ico" />
+    <Resource Include="Assets\TrayLight.ico" />
   </ItemGroup>
 
   <ItemGroup>

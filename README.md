@@ -46,7 +46,7 @@ Apple keyboard. No kernel driver, no Test Mode, no subscription, no account. It 
 | **⌘L / ⌘D / ⌘R / ⌘Tab / ⌘Space** | Full Mac mode (optional) |
 | **⌘← / ⌘→**, **⌥ + arrows** | Line start/end and word navigation |
 | **⌘⇧3 / ⌘⇧4** | Screenshots |
-| **Battery** | Tray icon with the keyboard's charge, and a bolt while charging |
+| **Battery** | The keyboard's charge in the app header, and a bolt while charging |
 | **fn while charging** | "Charge-only cable" mode: the USB cable charges, the keyboard stays on Bluetooth and fn keeps working |
 
 Everything can be remapped to other actions, apps, commands or keys from the settings window.
@@ -103,7 +103,9 @@ If fn does not respond right after installing, restart the PC once.
   Arabic, Hebrew, Greek, Hindi, Thai and many more), with the Option (⌥) symbols, accent keys and Caps Lock
   working like on a Mac. Chinese, Japanese and Korean use the Windows input methods (IMEs); on a Japanese
   (JIS) Magic Keyboard, かな and 英数 turn kana input on and off like on a Mac.
-- **Battery in the tray**: percentage over Bluetooth, with a bolt while the cable is charging.
+- **Battery**: percentage over Bluetooth in the app header, with a bolt while the cable is charging.
+- **Only for the Apple keyboard**: with no Apple keyboard connected, or while you type on another keyboard, every
+  key works like plain Windows (no Mac top row, ⌘ shortcuts or brightness indicator).
 - **Charge-only cable**: keeps fn working while the keyboard is charging over USB (toggle in the app or the tray).
 - **Built-in updates**: checks GitHub Releases once a day, verifies the SHA-256 of the download, and
   installs with one click and one administrator prompt. Your settings are kept.

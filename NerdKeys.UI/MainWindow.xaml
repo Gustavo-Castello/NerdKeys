@@ -168,23 +168,6 @@
                     </Grid>
                     <Border Height="1" Background="{DynamicResource CardBorder}" Opacity="0.6"/>
 
-                    <!-- Bateria na bandeja -->
-                    <Grid Margin="0,10,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
-                            <TextBlock Text="{local:Loc win.quick.battery}" FontSize="13.5" Foreground="{DynamicResource TextPrimary}"/>
-                            <TextBlock Text="{local:Loc win.quick.battery.sub}" TextWrapping="Wrap"
-                                       FontSize="11.5" Foreground="{DynamicResource TextSecondary}" Margin="0,2,0,0"/>
-                        </StackPanel>
-                        <CheckBox x:Name="BatteryIconCheck" Grid.Column="1" Style="{StaticResource ToggleSwitch}"
-                                  ToolTip="{local:Loc win.tip.battery2}"
-                                  Checked="BatteryIcon_Changed" Unchecked="BatteryIcon_Changed"/>
-                    </Grid>
-                    <Border Height="1" Background="{DynamicResource CardBorder}" Opacity="0.6"/>
-
                     <!-- Cabo só carrega -->
                     <Grid Margin="0,10,0,10">
                         <Grid.ColumnDefinitions>

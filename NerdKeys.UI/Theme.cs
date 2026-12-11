@@ -17,6 +17,20 @@ public static class Theme
     public static bool IsDark { get; private set; }
 
     /// <summary>Tema de apps do Windows (Configurações → Personalização → Cores).</summary>
+    /// <summary>
+    /// A barra de tarefas está no modo claro ("Modo do Windows" claro). O padrão do
+    /// Windows 11 é barra escura, então na dúvida devolve false.
+    /// </summary>
+    public static bool TaskbarIsLight()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("SystemUsesLightTheme") is int v && v == 1;
+        }
+        catch { return false; }
+    }
+
     public static bool WindowsIsDark()
     {
         try

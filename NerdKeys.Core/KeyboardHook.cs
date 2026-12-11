@@ -221,6 +221,8 @@ public class KeyboardHook : IDisposable
                 int? special = _fnTracker.Process(vkCode, isDown, DateTime.UtcNow);
                 if (vkCode is FnKeyTracker.VkF23 or FnKeyTracker.VkF24)
                 {
+                    // Só o Magic Keyboard manda fn/Lock: a próxima tecla é dele.
+                    if (isDown) SafeNotify(AppleKeySeen);
                     // O modo "detectar tecla" precisa enxergar fn/Lock como as
                     // teclas especiais mapeáveis (0x100/0x101), não como F24/F23.
                     if (isDown && DetectNextKey)
@@ -234,6 +236,20 @@ public class KeyboardHook : IDisposable
                         HandleSpecialKey(key);
                     }
                     return (IntPtr)1;
+                }
+
+                // Sem teclado Apple conectado, ou digitando em outro teclado: nada de ações
+                // do Mac (fileira superior, atalhos ⌘, Option, かな/英数). A tecla passa como
+                // é. Só solta o que ficou preso de um atalho começado no Magic Keyboard.
+                if (!SafeInvoke(AppleKeysActive, fallback: true))
+                {
+                    if (isUp && ReleaseHeldKey(vkCode)) return (IntPtr)1;
+                    if (isDown && DetectNextKey)
+                    {
+                        DetectNextKey = false;
+                        try { KeyDetected?.Invoke(vkCode); } catch { /* não deixar exceção derrubar o hook */ }
+                    }
+                    return NativeMethods.CallNextHookEx(IntPtr.Zero, nCode, wParam, lParam);
                 }
 
                 // Magic Keyboard japonês (JIS): かな (Lang1) liga o IME e 英数 (Lang2)
@@ -369,6 +385,41 @@ public class KeyboardHook : IDisposable
     private static bool SafeInvoke(Func<bool> f)
     {
         try { return f(); } catch { return false; }
+    }
+
+    private static bool SafeInvoke(Func<bool>? f, bool fallback)
+    {
+        if (f == null) return fallback;
+        try { return f(); } catch { return fallback; }
+    }
+
+    private static void SafeNotify(Action? a)
+    {
+        try { a?.Invoke(); } catch { /* não deixar exceção derrubar o hook */ }
+    }
+
+    /// <summary>
+    /// Quando definido, as ações do Mac só valem enquanto devolve true (teclado Apple
+    /// conectado e a última tecla veio dele). Sem definir, valem sempre.
+    /// </summary>
+    public Func<bool>? AppleKeysActive { get; set; }
+
+    /// <summary>Chamado quando chega fn/Lock (F24/F23), que só o Magic Keyboard manda.</summary>
+    public Action? AppleKeySeen { get; set; }
+
+    /// <summary>
+    /// Com as ações do Mac desligadas no meio de um atalho, o soltar da tecla que o
+    /// começou continua engolido, para o sistema não ver um soltar sem o pressionar.
+    /// </summary>
+    private bool ReleaseHeldKey(int vk)
+    {
+        if ((vk == NativeMethods.VK_LWIN || vk == NativeMethods.VK_RWIN) && _cmdDown)
+        {
+            _cmdDown = false;
+            _cmdHandledKeys.Clear();
+            return true;
+        }
+        return _cmdHandledKeys.Remove(vk) | _altHandledKeys.Remove(vk) | _optionKeys.Remove(vk);
     }
 
     /// <summary>Teclas que digitam caracteres: números, letras e pontuação.</summary>

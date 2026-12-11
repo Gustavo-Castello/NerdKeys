@@ -49,6 +49,30 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     private IntPtr _awaiting;        // layout pedido que o app da frente ainda não mostrou
     private int _attempts;           // pedidos feitos para o _awaiting
 
+    // Teclado Apple ligado ao PC agora (lista do Raw Input) e de qual teclado veio a
+    // última tecla. O hook usa os dois para só fazer as ações do Mac com o Magic Keyboard.
+    private volatile bool _applePresent;
+    private volatile int _lastKeySource; // 0 = ainda nenhuma, 1 = Apple, 2 = outro teclado
+
+    /// <summary>A janela do Raw Input está de pé (sem ela, presença e origem não são conhecidas).</summary>
+    public bool IsRunning => _hwnd != IntPtr.Zero;
+
+    /// <summary>Há um teclado Apple conectado agora (Bluetooth ou cabo).</summary>
+    public bool ApplePresent => _applePresent;
+
+    /// <summary>
+    /// As ações do Mac valem agora: há teclado Apple conectado e a última tecla não veio de
+    /// outro teclado. O hook de baixo nível roda antes do Raw Input, então quem decide é a
+    /// tecla anterior; fn/Lock (F24/F23) só existem no Magic Keyboard e marcam na hora.
+    /// </summary>
+    public bool AppleKeysActive => _applePresent && _lastKeySource != 2;
+
+    /// <summary>Disparado (na thread do Raw Input) quando o teclado Apple conecta ou desconecta.</summary>
+    public event Action<bool>? ApplePresenceChanged;
+
+    /// <summary>O hook viu uma tecla que só o Magic Keyboard manda (fn/Lock): a origem é a Apple.</summary>
+    public void MarkAppleKey() => _lastKeySource = 1;
+
     /// <summary>Quantas vezes tenta aplicar o layout antes de desistir (até a próxima troca de teclado).</summary>
     public const int MaxAttempts = 5;
 
@@ -116,6 +140,11 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
             if (!RegisterRawInputDevices(rid, 1, (uint)Marshal.SizeOf<RAWINPUTDEVICE>()))
                 CrashLog.Info("layout", $"RegisterRawInputDevices falhou ({Marshal.GetLastWin32Error()})");
 
+            // Presença do teclado Apple: na hora, a cada aparelho que entra/sai e, por
+            // garantia, a cada 5 s (um teclado Bluetooth que desliga nem sempre avisa).
+            RefreshPresence();
+            SetTimer(_hwnd, PresenceTimerId, 5000, IntPtr.Zero);
+
             // Avisos de bloquear/desbloquear: na tela de bloqueio o Windows volta ao layout
             // padrão e as teclas digitadas lá (senha/PIN) não chegam aqui.
             try
@@ -141,6 +170,7 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
             DispatchMessage(ref msg);
         }
 
+        try { KillTimer(_hwnd, PresenceTimerId); } catch { }
         try { WTSUnRegisterSessionNotification(_hwnd); } catch { }
         try { DestroyWindow(_hwnd); } catch { }
         _hwnd = IntPtr.Zero;
@@ -151,7 +181,12 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         try
         {
             if (msg == WM_INPUT) OnRawInput(lParam);
-            else if (msg == WM_INPUT_DEVICE_CHANGE) _isApple.Remove(lParam); // handle pode ser reaproveitado
+            else if (msg == WM_INPUT_DEVICE_CHANGE)
+            {
+                _isApple.Remove(lParam); // handle pode ser reaproveitado
+                RefreshPresence();
+            }
+            else if (msg == WM_TIMER && wParam == (IntPtr)PresenceTimerId) RefreshPresence();
             else if (msg == WM_WTSSESSION_CHANGE && wParam.ToInt64() is WTS_SESSION_UNLOCK or WTS_SESSION_LOGON
                      or WTS_CONSOLE_CONNECT or WTS_REMOTE_CONNECT)
                 ForgetKeyboard();
@@ -186,11 +221,9 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         if (header.hDevice == IntPtr.Zero) return;
         if ((kb.Flags & RI_KEY_BREAK) != 0) return; // só o pressionar decide
 
-        if (!_isApple.TryGetValue(header.hDevice, out bool apple))
-        {
-            apple = IsAppleDevicePath(GetDeviceName(header.hDevice));
-            _isApple[header.hDevice] = apple;
-        }
+        bool apple = IsAppleDevice(header.hDevice);
+        _lastKeySource = apple ? 1 : 2;
+        if (apple && !_applePresent) RefreshPresence(); // digitou nele: está conectado
 
         bool shortcut = kb.VKey is VK_LWIN or VK_RWIN or VK_MENU or 0xA4 or 0xA5 or VK_SHIFT or 0xA0 or 0xA1
             or VK_CONTROL or 0xA2 or 0xA3
@@ -227,6 +260,47 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
         ForegroundTarget(out IntPtr now);
         bool manual = _pendingFrom != IntPtr.Zero && now != IntPtr.Zero && !SameHkl(now, _pendingFrom);
         OnKeyboardChanged(apple, kb.MakeCode, (kb.Flags & RI_KEY_E0) != 0, manual);
+    }
+
+    private bool IsAppleDevice(IntPtr hDevice)
+    {
+        if (!_isApple.TryGetValue(hDevice, out bool apple))
+        {
+            apple = IsAppleDevicePath(GetDeviceName(hDevice));
+            _isApple[hDevice] = apple;
+        }
+        return apple;
+    }
+
+    /// <summary>Confere na lista do Raw Input se há teclado Apple conectado e avisa se mudou.</summary>
+    private void RefreshPresence()
+    {
+        bool present = false;
+        try
+        {
+            uint count = 0;
+            uint itemSize = (uint)Marshal.SizeOf<RAWINPUTDEVICELIST>();
+            if (GetRawInputDeviceList(null, ref count, itemSize) != unchecked((uint)-1) && count > 0)
+            {
+                var list = new RAWINPUTDEVICELIST[count + 4];
+                count = (uint)list.Length;
+                uint n = GetRawInputDeviceList(list, ref count, itemSize);
+                if (n != unchecked((uint)-1))
+                {
+                    for (int i = 0; i < n && !present; i++)
+                        present = list[i].dwType == RIM_TYPEKEYBOARD && IsAppleDevice(list[i].hDevice);
+                }
+            }
+        }
+        catch (Exception ex) { CrashLog.Write(ex, "presence"); return; }
+
+        if (present == _applePresent) return;
+        _applePresent = present;
+        if (!present) _lastKeySource = 0;
+        CrashLog.Info("presence", present
+            ? "teclado Apple conectado: ações do Mac ligadas"
+            : "nenhum teclado Apple conectado: ações do Mac desligadas");
+        try { ApplePresenceChanged?.Invoke(present); } catch (Exception ex) { CrashLog.Write(ex, "presence"); }
     }
 
     /// <summary>
@@ -915,6 +989,19 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     }
 
     // ------------------------------------------------------------------ Win32
+
+    private const uint WM_TIMER = 0x0113;
+    private const int PresenceTimerId = 1;
+    [DllImport("user32.dll")] private static extern IntPtr SetTimer(IntPtr hwnd, IntPtr id, uint ms, IntPtr proc);
+    private static IntPtr SetTimer(IntPtr hwnd, int id, uint ms, IntPtr proc) => SetTimer(hwnd, (IntPtr)id, ms, proc);
+    [DllImport("user32.dll")] private static extern bool KillTimer(IntPtr hwnd, IntPtr id);
+    private static bool KillTimer(IntPtr hwnd, int id) => KillTimer(hwnd, (IntPtr)id);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RAWINPUTDEVICELIST { public IntPtr hDevice; public uint dwType; }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint GetRawInputDeviceList([In, Out] RAWINPUTDEVICELIST[]? list, ref uint count, uint size);
 
     private const uint WM_QUIT = 0x0012, WM_INPUT = 0x00FF, WM_INPUT_DEVICE_CHANGE = 0x00FE, WM_WTSSESSION_CHANGE = 0x02B1;
     private const long WTS_CONSOLE_CONNECT = 0x1, WTS_REMOTE_CONNECT = 0x3, WTS_SESSION_LOGON = 0x5, WTS_SESSION_UNLOCK = 0x8;

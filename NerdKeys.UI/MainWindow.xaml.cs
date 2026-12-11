@@ -65,7 +65,6 @@ public partial class MainWindow : Window
         StartWithWindowsCheck.IsChecked = StartupRegistrar.IsEnabled();
         AppleShortcutsCheck.IsChecked = _options.AppleEditingShortcuts;
         AppleFullCheck.IsChecked = _options.AppleFullMode;
-        BatteryIconCheck.IsChecked = _options.ShowBatteryTrayIcon;
         CableChargeOnlyCheck.IsChecked = CableChargeOnly.IsEnabled();
         foreach (var (code, name) in Loc.Choices)
             LanguageCombo.Items.Add(new System.Windows.Controls.ComboBoxItem { Content = name, Tag = code });
@@ -436,15 +435,6 @@ public partial class MainWindow : Window
         SetSaved(on
             ? Loc.T("win.macFull.on")
             : Loc.T("win.macFull.off"), Verde);
-    }
-
-    private void BatteryIcon_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_loadingStartup) return;
-        bool on = BatteryIconCheck.IsChecked == true;
-        // O App é quem cria/destrói o ícone da bandeja e salva a preferência.
-        (System.Windows.Application.Current as App)?.SetBatteryIconVisible(on);
-        SetSaved(on ? Loc.T("win.battery.on") : Loc.T("win.battery.off"), Verde);
     }
 
     private void Language_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
