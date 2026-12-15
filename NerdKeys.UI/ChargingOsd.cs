@@ -141,7 +141,7 @@ public sealed class ChargingOsd : Window
         };
         var texts = new StackPanel
         {
-            Orientation = Orientation.Vertical,
+            Orientation = System.Windows.Controls.Orientation.Vertical,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(17 + BodyWidth + 5 + 14, 0, 0, 1),
