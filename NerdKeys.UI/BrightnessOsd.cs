@@ -244,7 +244,7 @@ public sealed class BrightnessOsd : Window
         _number.Foreground = new SolidColorBrush(fg);
     }
 
-    private static bool IsLightTheme()
+    internal static bool IsLightTheme()
     {
         try
         {
@@ -256,7 +256,7 @@ public sealed class BrightnessOsd : Window
     }
 
     /// <summary>Cor de destaque do Windows (a mesma da barra de volume).</summary>
-    private static Color? GetAccentColor(bool light)
+    internal static Color? GetAccentColor(bool light)
     {
         try
         {

@@ -4,6 +4,14 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [3.5.1] - 2026-12-15
+
+### Added
+- **Charging notice.** When you plug the cable into the Magic Keyboard, a Windows 11 style flyout appears above the
+  taskbar (same size, position and animation as the brightness indicator) with a battery that fills with a soft
+  pulse, a bolt, "Charging" and the percentage. It follows the light/dark theme and speaks Portuguese, English
+  and Spanish. Nothing to turn on.
+
 ## [3.5.0] - 2026-12-11
 
 ### Changed

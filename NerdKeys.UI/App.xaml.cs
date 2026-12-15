@@ -19,6 +19,10 @@ public partial class App : System.Windows.Application
     private readonly KeyRemapper _remapper;
     private readonly KeyboardHook _hook;
     private BrightnessOsd? _brightnessOsd;
+    private ChargingOsd? _chargingOsd;
+    private System.Windows.Threading.DispatcherTimer? _chargeTimer;
+    private bool _chargeBusy;
+    private bool? _wasCharging;
     private readonly NotifyIcon _tray;
     private MainWindow? _mainWindow;
     private ToolStripMenuItem? _miToggle;
@@ -314,6 +318,7 @@ public partial class App : System.Windows.Application
 
         // Teclado no cabo e ainda sem Bluetooth: abre o assistente de pareamento sozinho.
         StartUsbWatch();
+        StartChargeWatch();
 
         // Atualizações: confere 20 s depois de abrir e depois 1x por dia (só avisa; instala com 1 clique).
         _tray.BalloonTipClicked += (_, _) => { if (_pendingUpdate != null) _ = InstallUpdateAsync(_pendingUpdate); };
@@ -695,6 +700,40 @@ public partial class App : System.Windows.Application
             finally { _usbChecking = false; }
         };
         _usbTimer.Start();
+    }
+
+    /// <summary>
+    /// Mostra o indicador de carga quando o teclado começa a carregar (cabo ligado): confere a
+    /// bateria a cada 2 s, fora da thread de UI, e dispara só na troca "não carregava" -> "carrega".
+    /// Se o app abre com o teclado já no cabo, a primeira leitura não dispara (nada mudou).
+    /// Se a % ainda não chegou pelo Bluetooth, espera até 3 leituras antes de mostrar.
+    /// </summary>
+    private void StartChargeWatch()
+    {
+        int pendingTicks = 0;
+        _chargeTimer = new System.Windows.Threading.DispatcherTimer { Interval = BatteryReader.PollInterval };
+        _chargeTimer.Tick += async (_, _) =>
+        {
+            if (_chargeBusy) return;
+            _chargeBusy = true;
+            try
+            {
+                var s = await Task.Run(BatteryReader.Read);
+                bool charging = s.Present && s.Charging;
+                if (_wasCharging is null) { _wasCharging = charging; return; }
+                if (!charging) { _wasCharging = false; pendingTicks = 0; return; }
+                if (_wasCharging == false)
+                {
+                    if (s.Percent is null && ++pendingTicks < 3) return; // espera a % chegar
+                    pendingTicks = 0;
+                    _wasCharging = true;
+                    (_chargingOsd ??= new ChargingOsd()).ShowCharging(s.Percent);
+                }
+            }
+            catch (Exception ex) { CrashLog.Write(ex, "charge-watch"); }
+            finally { _chargeBusy = false; }
+        };
+        _chargeTimer.Start();
     }
 
     private void ShowMainWindow()
