@@ -127,7 +127,21 @@ public static class BluetoothPairing
     }
 
     /// <summary>PIDs de Magic Keyboard tratados pelo app (iguais no USB e no Bluetooth).</summary>
-    public static readonly int[] AppleKeyboardPids = { 0x0321, 0x029C, 0x029F };
+    /// <remarks>Os mesmos IDs estão em patch-fn-lock.ps1 e cable-charge-only.ps1: mude os três juntos.</remarks>
+    public static readonly int[] AppleKeyboardPids =
+    {
+        0x0267, // Magic Keyboard (2015)
+        0x026C, // Magic Keyboard com teclado numérico (2017)
+        0x029C, // Magic Keyboard (2021)
+        0x029A, // Magic Keyboard com Touch ID (2021)
+        0x029F, // Magic Keyboard com Touch ID e teclado numérico (2021)
+        0x0320, // Magic Keyboard USB-C (2024)
+        0x0321, // Magic Keyboard USB-C com Touch ID (2024)
+        0x0322, // Magic Keyboard USB-C com Touch ID e teclado numérico (2024)
+    };
+
+    /// <summary>true se o PID é de um Magic Keyboard conhecido.</summary>
+    public static bool IsAppleKeyboardPid(int pid) => Array.IndexOf(AppleKeyboardPids, pid) >= 0;
 
     // ---------- Pareamento ----------
 

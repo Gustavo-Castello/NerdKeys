@@ -22,9 +22,7 @@ public static class CableChargeOnly
 
     /// <summary>IDs USB (Apple VID 05AC) dos Magic Keyboards tratados pelo script.</summary>
     public static readonly string[] UsbIds =
-    {
-        @"USB\VID_05AC&PID_0321", @"USB\VID_05AC&PID_029C", @"USB\VID_05AC&PID_029F",
-    };
+        BluetoothPairing.AppleKeyboardPids.Select(pid => $@"USB\VID_05AC&PID_{pid:X4}").ToArray();
 
     /// <summary>true quando a política bloqueia algum teclado Apple via USB.</summary>
     public static bool IsEnabled()

@@ -108,6 +108,10 @@ Check("único teclado não pareado é escolhido", BluetoothPairing.PickCandidate
 Check("dois Magic Keyboards: pergunta", BluetoothPairing.PickCandidate(new[] { kbNew, kbNew with { Address = 9 } }) == null);
 Check("só pareados: nada a parear", BluetoothPairing.PickCandidate(new[] { kbPaired }) == null);
 Check("USB do Magic Keyboard reconhecido", AppleUsbKeyboard.MatchesAppleKeyboard(@"USB\VID_05AC&PID_029C\ABC123"));
+foreach (var pid in new[] { 0x0267, 0x026C, 0x029A, 0x029C, 0x029F, 0x0320, 0x0321, 0x0322 })
+    Check($"Magic Keyboard {pid:X4} reconhecido (Bluetooth e USB)",
+        BluetoothPairing.IsAppleKeyboardPid(pid) && AppleUsbKeyboard.MatchesAppleKeyboard($@"USB\VID_05AC&PID_{pid:X4}\ABC123"));
+Check("Magic Trackpad não é teclado", !BluetoothPairing.IsAppleKeyboardPid(0x0265));
 Check("outro aparelho Apple USB ignorado", !AppleUsbKeyboard.MatchesAppleKeyboard(@"USB\VID_05AC&PID_12A8\X"));
 
 // ---------- Tela cinza quando o teclado não está conectado ----------

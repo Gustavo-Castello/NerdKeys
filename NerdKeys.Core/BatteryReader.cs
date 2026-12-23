@@ -64,7 +64,7 @@ public static class BatteryReader
         try
         {
             var at = new HidNative.HIDD_ATTRIBUTES { Size = Marshal.SizeOf<HidNative.HIDD_ATTRIBUTES>() };
-            if (!HidNative.HidD_GetAttributes(h, ref at) || at.VendorID != AppleBluetoothVid || at.ProductID != 0x0321)
+            if (!HidNative.HidD_GetAttributes(h, ref at) || at.VendorID != AppleBluetoothVid || !BluetoothPairing.IsAppleKeyboardPid(at.ProductID))
                 return null;
             var (p, plugged) = TryReadBattery(h);
             if (p is null) return null;
@@ -107,7 +107,7 @@ public static class BatteryReader
                     {
                         var at = new HidNative.HIDD_ATTRIBUTES { Size = Marshal.SizeOf<HidNative.HIDD_ATTRIBUTES>() };
                         if (!HidNative.HidD_GetAttributes(h, ref at)) continue;
-                        if (at.ProductID != 0x0321) continue;                  // Magic Keyboard
+                        if (!BluetoothPairing.IsAppleKeyboardPid(at.ProductID)) continue;                  // Magic Keyboard
                         if (at.VendorID != AppleBluetoothVid && at.VendorID != AppleUsbVid) continue;
 
                         present = true;

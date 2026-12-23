@@ -56,7 +56,7 @@ Everything can be remapped to other actions, apps, commands or keys from the set
 ## Requirements
 
 - Windows 10 or Windows 11 (64-bit)
-- An Apple Magic Keyboard with Touch ID, connected over **Bluetooth** (tested on the 2024 model, product ID `0x0321`)
+- An Apple Magic Keyboard (2015 or newer), connected over **Bluetooth** (tested on the 2024 model with Touch ID, product ID `0x0321`)
 - Administrator rights **once**, during installation
 
 ## Install
@@ -186,7 +186,8 @@ Key files:
   and fn is not available there (typing and ⌘ shortcuts still work).
 - The automatic layout switch asks the app in front to change layouts and retypes the first key in the new layout.
   Apps running as administrator don't accept the request from NerdKeys.
-- Tested on one keyboard model (`0x0321`). Other Apple keyboards may need the patch offsets adjusted.
+- Tested on `0x0321`. The other Magic Keyboards (2015 to 2024: `0x0267`, `0x026C`, `0x029A`, `0x029C`, `0x029F`,
+  `0x0320`, `0x0322`) are recognized too, but have not all been tested. The older AA-battery Apple Wireless Keyboards are not supported.
 - After re-pairing, or after a Windows update that rebuilds Bluetooth pairings, use
   **Fix fn on Apple keyboard** in the tray menu once (one administrator prompt).
 

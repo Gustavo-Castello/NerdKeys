@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 <#
-  patch-fn-lock.ps1 - habilita Fn e Lock do Magic Keyboard 2024 (PID 0x0321)
+  patch-fn-lock.ps1 - habilita Fn e Lock dos Magic Keyboards Bluetooth (2015 a 2024)
   sem driver, reescrevendo o descritor HID em cache do Bluetooth.
 
   O Windows guarda o descritor de report HID do teclado em:
@@ -38,6 +38,8 @@ if (-not $isAdmin) {
     exit
 }
 
+# Mesma lista de BluetoothPairing.AppleKeyboardPids. Só muda quem tem exatamente a assinatura do fn/Lock.
+$pids = 0x0267, 0x026C, 0x029C, 0x029A, 0x029F, 0x0320, 0x0321, 0x0322
 $devRoot = 'HKLM:\SYSTEM\CurrentControlSet\Services\BTHPORT\Parameters\Devices'
 $outDir = Join-Path $env:ProgramData 'NerdKeys\logs'
 New-Item -ItemType Directory -Path $outDir -Force | Out-Null
@@ -64,7 +66,7 @@ function Get-Keyboards {
     $list = @()
     foreach ($k in Get-ChildItem $devRoot) {
         $p = Get-ItemProperty $k.PSPath -ErrorAction SilentlyContinue
-        if ($p.VID -eq 0x4C -and $p.PID -eq 0x321) {
+        if ($p.VID -eq 0x4C -and $pids -contains $p.PID) {
             if ($Mac -and $k.PSChildName -ne $Mac) { continue }
             $list += $k
         }
@@ -73,30 +75,34 @@ function Get-Keyboards {
 }
 
 function Restart-Keyboard {
-    $dev = Get-PnpDevice -PresentOnly |
-        Where-Object { $_.InstanceId -like 'BTHENUM\{00001124*VID&0001004C_PID&0321*' } |
-        Select-Object -First 1
-    if (-not $dev) {
+    $devs = @(Get-PnpDevice -PresentOnly |
+        Where-Object { $_.InstanceId -match '^BTHENUM\\\{00001124.*VID&0001004C_PID&([0-9A-F]{4})' -and $pids -contains [Convert]::ToInt32($Matches[1], 16) })
+    if (-not $devs) {
         Write-Host "Teclado nao conectado agora; a mudanca vale na proxima conexao." -ForegroundColor Yellow
         return
     }
     Write-Host "Reiniciando o teclado (ele fica sem digitar por alguns segundos)..."
-    pnputil.exe /restart-device "$($dev.InstanceId)" | Out-Host
+    foreach ($dev in $devs) { pnputil.exe /restart-device "$($dev.InstanceId)" | Out-Host }
 }
 
 try {
     $kbds = @(Get-Keyboards)
-    if (-not $kbds) { throw "Nenhum Magic Keyboard PID 0x0321 encontrado no registro (Mac='$Mac')." }
+    if (-not $kbds) { throw "Nenhum Magic Keyboard encontrado no registro (Mac='$Mac')." }
 
+    $okCount = 0
     foreach ($kbd in $kbds) {
         $mac = $kbd.PSChildName
         $backup = Join-Path $outDir "bthport-$mac.reg"
 
         if ($Restore) {
-            if (-not (Test-Path $backup)) { throw "Backup nao encontrado: $backup" }
+            if (-not (Test-Path $backup)) {
+                Write-Host "[$mac] sem backup para restaurar: $backup" -ForegroundColor Yellow
+                continue
+            }
             reg.exe import "$backup" | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Falha ao importar $backup" }
             Write-Host "[$mac] descritor restaurado de $backup" -ForegroundColor Green
+            $okCount++
             continue
         }
 
@@ -134,9 +140,14 @@ try {
             }
         }
         Write-Host ("[{0}] Fn->F24: {1}  Lock->F23: {2}  ja aplicado: {3}" -f $mac, $fnPatched, $lockPatched, $already) -ForegroundColor Green
+        # Um teclado sem a assinatura esperada nao pode impedir o ajuste dos outros.
         if ($fnPatched -eq 0 -and $already -eq 0) {
-            throw "Os bytes esperados do Fn nao foram encontrados; nada foi alterado."
-        }
+            Write-Host "[$mac] os bytes esperados do Fn nao foram encontrados neste teclado." -ForegroundColor Yellow
+        } else { $okCount++ }
+    }
+    if ($okCount -eq 0) {
+        if ($Restore) { throw "Nenhum backup encontrado em $outDir; nada foi restaurado." }
+        throw "Os bytes esperados do Fn nao foram encontrados em nenhum teclado."
     }
 
     Restart-Keyboard
