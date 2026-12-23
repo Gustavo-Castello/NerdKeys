@@ -4,7 +4,7 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.6.0] - 2026-12-23
 
 ### Added
 - **All Bluetooth Magic Keyboards, 2015 to 2024**, are now recognized for the fn fix, the battery level and the
