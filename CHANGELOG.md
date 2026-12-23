@@ -4,6 +4,16 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **All Bluetooth Magic Keyboards, 2015 to 2024**, are now recognized for the fn fix, the battery level and the
+  charge-only cable, including the 2024 model without Touch ID (A3203, `0x0320`). Thanks to @Behav10ur (#1).
+  If charge-only cable was already on, turn it off and on once to cover the new models.
+
+### Changed
+- With more than one Magic Keyboard paired, the fn fix now covers all of them even if one can't be patched.
+
 ## [3.5.1] - 2026-12-15
 
 ### Added

@@ -18,7 +18,7 @@ public static class FnDescriptorPatch
     private const int AppleVid = 0x004C;
 
     // PIDs conhecidos de Magic Keyboard com fn vendor 0xFF01/0x03.
-    private static readonly int[] KeyboardPids = { 0x0321, 0x029C, 0x029F };
+    private static readonly int[] KeyboardPids = BluetoothPairing.AppleKeyboardPids;
 
     // 06 07 00 09 73 81 02 = Usage Page (Keyboard), Usage 0x73 (F24), Input.
     private static readonly byte[] PatchedFn = { 0x06, 0x07, 0x00, 0x09, 0x73, 0x81, 0x02 };

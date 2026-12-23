@@ -10,7 +10,7 @@ Secure Boot can stay **on**. No Test Mode, no kernel driver.
 
 ### Requirements
 - Windows 10 or 11 (64-bit)
-- Apple Magic Keyboard with Touch ID, connected via **Bluetooth** (tested on product ID `0x0321`)
+- Apple Magic Keyboard (2015 or newer), connected via **Bluetooth** (tested on product ID `0x0321`)
 
 ### Uninstall
 **Settings → Apps → Installed apps → NerdKeys → Uninstall**, then restart the PC.

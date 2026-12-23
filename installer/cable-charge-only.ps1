@@ -18,8 +18,8 @@ param([switch]$Enable, [switch]$Disable, [switch]$Quiet)
 
 $ErrorActionPreference = 'Stop'
 
-# IDs USB dos Magic Keyboards (Apple VID 05AC): Touch ID 0x0321, Touch ID+Numpad 0x029C/0x029F
-$ids = @('USB\VID_05AC&PID_0321', 'USB\VID_05AC&PID_029C', 'USB\VID_05AC&PID_029F')
+# IDs USB dos Magic Keyboards (Apple VID 05AC), 2015 a 2024. Mesma lista de BluetoothPairing.AppleKeyboardPids.
+$ids = @('0267', '026C', '029C', '029A', '029F', '0320', '0321', '0322') | ForEach-Object { "USB\VID_05AC&PID_$_" }
 $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeviceInstall\Restrictions'
 $listKey = "$key\DenyDeviceIDs"
 
