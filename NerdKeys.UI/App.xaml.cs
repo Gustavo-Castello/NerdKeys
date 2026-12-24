@@ -311,6 +311,7 @@ public partial class App : System.Windows.Application
         {
             _layoutSwitcher = new KeyboardLayoutSwitcher { Setting = _options.AppleKeyboardLayout };
             _layoutSwitcher.ApplePresenceChanged += _ => Dispatcher.BeginInvoke(new Action(RefreshTrayMenu));
+            _layoutSwitcher.SessionResumed += _hook.ForgetHeldKeys;
             _layoutSwitcher.Start();
             RefreshTrayMenu();
         }
