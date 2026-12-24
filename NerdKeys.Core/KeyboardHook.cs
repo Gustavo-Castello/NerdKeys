@@ -80,6 +80,7 @@ public class KeyboardHook : IDisposable
     private readonly Func<bool>? _fnDown;
     private readonly FnKeyTracker _fnTracker = new();
     private readonly Func<bool> _fnState;
+    private volatile bool _forgetHeldKeys;
 
     /// <param name="fnDown">
     /// Fallback opcional para o estado do fn (driver MacKeyFilter legado). O caminho
@@ -196,10 +197,28 @@ public class KeyboardHook : IDisposable
         }
     }
 
+    /// <summary>
+    /// Esquece quais teclas estavam pressionadas. Chamar quando a sessão é desbloqueada:
+    /// na tela de bloqueio o hook não recebe teclas, então o soltar feito lá se perde e o
+    /// próximo toque (ex.: no botão de bloqueio) pareceria repetição do anterior.
+    /// Pode ser chamado de qualquer thread: quem limpa é a thread do hook, na próxima tecla.
+    /// </summary>
+    public void ForgetHeldKeys() => _forgetHeldKeys = true;
+
     private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
     {
         if (nCode >= 0 && _running)
         {
+            if (_forgetHeldKeys)
+            {
+                _forgetHeldKeys = false;
+                _fnTracker.Reset();
+                _cmdDown = false;
+                _cmdHandledKeys.Clear();
+                _altHandledKeys.Clear();
+                _optionKeys.Clear();
+            }
+
             int msg = (int)wParam;
             bool isDown = msg == NativeMethods.WM_KEYDOWN || msg == NativeMethods.WM_SYSKEYDOWN;
             bool isUp   = msg == NativeMethods.WM_KEYUP   || msg == NativeMethods.WM_SYSKEYUP;

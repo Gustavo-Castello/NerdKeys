@@ -4,6 +4,13 @@ All notable changes to NerdKeys (called MacKeyMapper up to 2.3.1) are listed her
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **The Lock button locks the PC on the first press again.** If the key was still down when the lock screen
+  appeared, NerdKeys never saw it being released and ignored the next press after unlocking. fn and ⌘ held
+  while the PC locked no longer get stuck either.
+
 ## [3.6.0] - 2026-12-23
 
 ### Added

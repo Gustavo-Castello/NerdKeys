@@ -367,6 +367,86 @@ Check("F23 (Lock) dispara uma vez por toque",
 ft.Reset();
 Check("Reset esquece o fn pressionado", !ft.IsFnDown);
 
+// ---------- KeyboardHook: tecla solta com o PC bloqueado ----------
+// Na tela de bloqueio o Windows não entrega as teclas ao hook: quem aperta o botão de
+// bloqueio e só solta depois que a tela trocou deixa um "apertar" sem o "soltar".
+const System.Reflection.BindingFlags NonPublic = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+var lockRemapper = new KeyRemapper(new[]
+{
+    new KeyMap { VirtualKey = SpecialKeys.LockButton, Name = "bloqueio", Action = ActionType.None, Enabled = true },
+    new KeyMap { VirtualKey = 0x41, Name = "A", Action = ActionType.None, Enabled = true },
+});
+var lockHook = new KeyboardHook(lockRemapper);
+int lockFired = 0, aFired = 0;
+lockRemapper.KeyMapped += (_, e) =>
+{
+    if (e.Map.VirtualKey == SpecialKeys.LockButton) Interlocked.Increment(ref lockFired);
+    else Interlocked.Increment(ref aFired);
+};
+// Entrega a tecla direto ao callback, como o Windows faz, sem instalar o hook.
+void Key(int vk, bool down)
+{
+    typeof(KeyboardHook).GetField("_running", NonPublic)!.SetValue(lockHook, true);
+    IntPtr data = System.Runtime.InteropServices.Marshal.AllocHGlobal(64);
+    try
+    {
+        System.Runtime.InteropServices.Marshal.Copy(new byte[64], 0, data, 64);
+        System.Runtime.InteropServices.Marshal.WriteInt32(data, vk);
+        typeof(KeyboardHook).GetMethod("HookCallback", NonPublic)!
+            .Invoke(lockHook, new object[] { 0, (IntPtr)(down ? 0x100 : 0x101), data });
+    }
+    finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(data); }
+}
+// A ação roda em segundo plano: espera chegar ao total e confirma que não passa dele.
+bool LockFired(int expected)
+{
+    SpinWait.SpinUntil(() => Volatile.Read(ref lockFired) >= expected, 2000);
+    Thread.Sleep(50);
+    return Volatile.Read(ref lockFired) == expected;
+}
+
+Key(FnKeyTracker.VkF23, true);
+for (int i = 0; i < 20; i++) Key(FnKeyTracker.VkF23, true); // segurando
+Check("segurar o botão de bloqueio bloqueia uma vez só", LockFired(1));
+// (o soltar aconteceu na tela de bloqueio e se perdeu; o usuário desbloqueou)
+lockHook.ForgetHeldKeys();
+Key(FnKeyTracker.VkF23, true);
+Check("depois de desbloquear, o primeiro toque no botão de bloqueio já bloqueia", LockFired(2));
+Key(FnKeyTracker.VkF23, true);
+Check("segurar o botão depois de desbloquear continua bloqueando uma vez só", LockFired(2));
+Key(FnKeyTracker.VkF23, false);
+Key(FnKeyTracker.VkF23, true);
+Key(FnKeyTracker.VkF23, false);
+Check("toques seguintes continuam bloqueando uma vez cada", LockFired(3));
+
+// O mesmo vale para o ⌘: sem esquecer, a primeira letra depois de desbloquear viraria ⌘+letra.
+lockHook.AppleEditingShortcuts = true;
+Key(0x5B, true); // ⌘ apertado; o soltar se perdeu
+lockHook.ForgetHeldKeys();
+try { Key(0x41, true); } catch (System.Reflection.TargetInvocationException) { }
+Check("⌘ solto com o PC bloqueado não fica preso depois de desbloquear",
+    SpinWait.SpinUntil(() => Volatile.Read(ref aFired) == 1, 2000));
+
+// O aviso de desbloqueio do Windows chega a quem precisa esquecer as teclas; o de bloqueio, não.
+using (var sessionSwitcher = new KeyboardLayoutSwitcher())
+{
+    int resumed = 0;
+    sessionSwitcher.SessionResumed += () => resumed++;
+    void SessionChange(int reason)
+    {
+        try
+        {
+            typeof(KeyboardLayoutSwitcher).GetMethod("WindowProc", NonPublic)!
+                .Invoke(sessionSwitcher, new object[] { IntPtr.Zero, 0x02B1u, (IntPtr)reason, IntPtr.Zero });
+        }
+        catch (System.Reflection.TargetInvocationException) { /* DefWindowProc só existe no Windows */ }
+    }
+    SessionChange(7); // WTS_SESSION_LOCK
+    Check("bloquear a sessão não avisa que ela voltou", resumed == 0);
+    SessionChange(8); // WTS_SESSION_UNLOCK
+    Check("desbloquear a sessão avisa uma vez", resumed == 1);
+}
+
 // ---------- ShortcutParser: interpretação de atalhos ----------
 Check("WIN+TAB é aceito", ShortcutParser.TryParse("WIN+TAB", out var atalhoWinTab, out _));
 Check("WIN+TAB resulta em WIN + TAB", atalhoWinTab.Count == 2 &&

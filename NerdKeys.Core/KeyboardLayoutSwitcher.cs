@@ -70,6 +70,9 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
     /// <summary>Disparado (na thread do Raw Input) quando o teclado Apple conecta ou desconecta.</summary>
     public event Action<bool>? ApplePresenceChanged;
 
+    /// <summary>Disparado (na thread do Raw Input) quando a sessão volta: desbloqueio, logon ou reconexão.</summary>
+    public event Action? SessionResumed;
+
     /// <summary>O hook viu uma tecla que só o Magic Keyboard manda (fn/Lock): a origem é a Apple.</summary>
     public void MarkAppleKey() => _lastKeySource = 1;
 
@@ -189,7 +192,10 @@ public sealed class KeyboardLayoutSwitcher : IDisposable
             else if (msg == WM_TIMER && wParam == (IntPtr)PresenceTimerId) RefreshPresence();
             else if (msg == WM_WTSSESSION_CHANGE && wParam.ToInt64() is WTS_SESSION_UNLOCK or WTS_SESSION_LOGON
                      or WTS_CONSOLE_CONNECT or WTS_REMOTE_CONNECT)
+            {
                 ForgetKeyboard();
+                SessionResumed?.Invoke();
+            }
         }
         catch (Exception ex)
         {

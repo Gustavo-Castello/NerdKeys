@@ -20,7 +20,7 @@ It covers:
 | Area | What is checked |
 | --- | --- |
 | Remapping | suppression, enabled/disabled maps, reload, the fn layer (*always*, *only without fn*, *only with fn*), fn + Delete |
-| fn and Lock | F24/F23 tracking, fn tap vs. fn held vs. fn + another key, raw HID reports captured from a real keyboard |
+| fn and Lock | F24/F23 tracking, fn tap vs. fn held vs. fn + another key, keys released on the lock screen, raw HID reports captured from a real keyboard |
 | ⌘ shortcuts | base and full Mac mode resolution (⌘C, ⌘Q, ⌘←, ⌘⇧3, ⌘Tab…) |
 | Actions | every action type has a catalog entry and an implementation; media keys; native `INPUT` layout |
 | Settings | save/load round-trip, defaults, old files without newer fields, atomic save, damaged-file recovery with a backup copy |
@@ -58,7 +58,8 @@ Each step lists the expected result.
 5. F7 / F8 / F9, F10 / F11 / F12. → Media previous / play-pause / next, mute / volume down / volume up.
 6. fn + F1 … fn + F12. → Plain F1 … F12 (try F5 in a browser).
 7. fn alone. → Emoji panel. fn + Delete → forward delete.
-8. Lock button (Touch ID). → The PC locks.
+8. Lock button (Touch ID). → The PC locks. Unlock and press it again, this time holding it until the lock screen
+   appears; unlock and press it once more. → The PC locks on the first press every time.
 9. Tray → **Mac-style shortcuts** on: ⌘C / ⌘V in Notepad copy and paste; ⌘⇧4 opens the snipping tool. Turn it off again.
 
 ### Battery and cable
